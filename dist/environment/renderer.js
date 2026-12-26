@@ -1,3 +1,4 @@
+import {terrain,terrainData} from './terrain.js'
 import * as T from '../vendor/three.module.min.js'
 import {city,traffic,trees,roadData,venues} from './scene.js'
 
@@ -23,17 +24,22 @@ export async function create(host,data,onLoss){
   renderer.dispose()
  }
  try{
-  const roads=await roadData()
+  const lite=renderer.capabilities.maxTextureSize<4096||navigator.deviceMemory<=4
+  const [roads,surface]=await Promise.all([roadData(),terrainData(lite)])
+  const ground=terrain(scene,data,surface)
   const sun=new T.DirectionalLight(0xfff2de,1.83)
   sun.position.set(-5,9,4)
   scene.add(sun,new T.HemisphereLight(0xfffcfa,0xd3c6b9,1.77))
   const update=city(scene,data,roads),drive=traffic(scene,data)
-  trees(scene,data)
+  const plant=trees(scene,data)
+  plant(ground.height)
   const showVenues=venues(scene,data.activities)
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
   return {dispose,camera,stats:renderer.info.render,
+   height:ground.height,setGrain:ground.setGrain,
+   setTerrain(v){ground.setDetail(v);plant(ground.height)},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},
    draw({W,H,F,k,X,Y,cam,tilt,clock,angle,events,moving}){
     if(!W||!H)return false
@@ -61,6 +67,7 @@ export async function create(host,data,onLoss){
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    ground.update(cam,frustum,scale)
     const pending=update(cam,frustum,amount*scale)
     drive(clock,cam)
     renderer.render(scene,camera)

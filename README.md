@@ -64,4 +64,8 @@ The derived OpenStreetMap road network and named places in dist/streets.js are a
 Run node scripts/check-directions.cjs to check the three preset origins.
 
 ### 3D details
-The original vehicle and rooftop designs in scripts/models.mjs use [Sculta](https://github.com/wrong-nebula/sculta) at build time. Run `npm install --no-save --ignore-scripts sculta-3d@0.5.1` then `node scripts/models.mjs > dist/models.js` from the project root. The mobile client projects the precomputed meshes onto the map. Traffic on individual road segments, roof details, vegetation and coastal effects are illustrative. The ground is flat and vehicle positions are simulated.
+The original vehicle and rooftop designs in scripts/models.mjs use [Sculta](https://github.com/wrong-nebula/sculta) at build time. Run `npm install --no-save --ignore-scripts sculta-3d@0.5.1` then `node scripts/models.mjs > dist/models.js` from the project root. The mobile client projects the precomputed meshes onto the map. Traffic on individual road segments, roof details, vegetation and coastal effects are illustrative. The Canvas fallback retains flat ground. Vehicle positions are simulated.
+
+### Stage 02 terrain
+
+See [the coastal comparisons and validation notes](docs/stage02/README.md). The WebGL view uses a local terrain mesh. Elevations, sand, erosion, embankments and drainage profiles are illustrative. Use the bundled files as supplied. After changing map sources, regenerate roads first with `python scripts/road-surface.py`, then terrain with `python scripts/terrain.py`. Map derivatives retain the database attribution and licence above. Run `node scripts/check-terrain.mjs` to check surfaces and road contact.

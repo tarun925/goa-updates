@@ -88,8 +88,9 @@ function activityDetail(){
    '<button class="primary" data-action="'+(resume?'resume':'close')+'">'+ico(resume?'Play':'MapPin')+
    (resume?'Continue ride':'Back to ride')+'</button>')
 }
+function onGround(p){return project(p,environment?.height(p)??0)}
 function markers(){
- const point=touring?at(metres):visitor,[gx,gy]=project(point)
+ const point=touring?at(metres):visitor,[gx,gy]=onGround(point)
  showActivity(gy)
  move(gps,gx-(touring?22:11.5),gy-(touring?22:11.5))
  if(touring){
@@ -100,7 +101,7 @@ function markers(){
  for(const o of [...places].sort((a,b)=>(b.id===priority)-(a.id===priority))){
  const pin=pins[o.id],main=o.id===priority
  const pos=o.id===6&&touring&&metres>=trafficStart&&metres<trafficEnd?at(trafficEnd):o.p
- let [x,y]=project(pos)
+ let [x,y]=onGround(pos)
  if(o.id===1||o.id===2){
   const h=environment?(o.id===1?12:23)*tilt/.878:cam.three?(o.id===1?31:49):0
   ;[x,y]=project(o.p,h);y-=6

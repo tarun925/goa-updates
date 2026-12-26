@@ -33,23 +33,7 @@ function clearance(region){
   return true
  }
 }
-export function city(scene,{region,water,route},roads){
- const base=new Batch()
- base.cap([[-8000,-8000],[8000,-8000],[8000,8000],[-8000,8000]],-.04,'#abb18e')
- base.cap(water,-.032,'#559caa')
- for(const [kind,p] of region.zones){
-  if(kind)base.cap(p,-.012-kind*.002,['','#e7cfa2','#689fa7','#b9b6a6','#94ab78','#829c70','#72967b'][kind])
-  else for(let i=1;i<p.length;i++){
-   const e=edge(p[i-1],p[i])
-   base.box(e.point(e.length/2),e.length+.4,9,-.03,.025,'#6b9d9d',e.angle)
-  }
- }
- // Paint the coplanar land cover in author order. Keep depth for elevated geometry.
- const ground=base.finish()
- ground.material=ground.material.clone()
- ground.material.depthWrite=false
- ground.renderOrder=-10
- scene.add(ground)
+export function city(scene,{region,route},roads){
  const tiles=new Map()
  function cell([x,z]){
   const i=Math.floor(x/128),j=Math.floor(z/128),key=i*10000+j
@@ -118,14 +102,19 @@ export function trees(scene,{objects,sprites}){
  g.setAttribute('tile',new T.InstancedBufferAttribute(offsets,2))
  const mesh=new T.InstancedMesh(g,m,data.length)
  const tmp=new T.Object3D()
- data.forEach(({xy:[x,z],h,tree},i)=>{
-  tmp.position.set(x,h*.46,z)
-  tmp.scale.set(h*1.04,h*1.14,1)
-  tmp.rotation.set(-.66,-.23,0,'YXZ')
-  tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix)
-  offsets.set([tree%5,3-Math.floor(tree/5)],i*2)
- })
+ function ground(height){
+  data.forEach(({xy:[x,z],h,tree},i)=>{
+   tmp.position.set(x,h*.46+height([x,z]),z)
+   tmp.scale.set(h*1.04,h*1.14,1)
+   tmp.rotation.set(-.66,-.23,0,'YXZ')
+   tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix)
+   offsets.set([tree%5,3-Math.floor(tree/5)],i*2)
+  })
+  mesh.instanceMatrix.needsUpdate=true
+  mesh.computeBoundingSphere()
+ }
  scene.add(mesh)
+ return ground
 }
 export function traffic(scene,{cars,models}){
  const tmp=new T.Object3D(),color=new T.Color()
