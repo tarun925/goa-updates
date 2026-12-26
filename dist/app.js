@@ -2,6 +2,8 @@
 const $=q=>document.querySelector(q)
 const ico=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+glyphs[n]+'</svg>'
 document.querySelectorAll('[data-icon],.logo').forEach(el=>el.innerHTML=ico(el.dataset.icon||'TreePalm'))
+glyphs.Headphones='<path d="M3 15v-3a9 9 0 1 1 18 0v3M3 15a2 2 0 0 1 2-2h2v8H5a2 2 0 0 1-2-2zM21 15a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2z"/>'
+glyphs.Stall='<path d="M4 12v9h16v-9M2 9l3-6h14l3 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0M9 21v-6h6v6M7 9l2-6m3 6V3m5 6-2-6"/>'
 const categories={Explore:'Compass',Precautions:'TriangleAlert',Traffic:'Car',Attractions:'Camera',Services:'Hospital'}
 const places=[]
 function add(name,p,icon,cat,text,photo='',m=null){
@@ -40,8 +42,43 @@ chips.innerHTML=Object.entries(categories).map(([name,icon])=>'<button data-acti
 $('#pins').innerHTML=places.map(o=>'<button class="pin" aria-label="'+o.name+(o.simulated?' (simulated)':'')+'" data-action="place-'+o.id+'" style="--color:'+o.color+'"><b>'+ico(o.icon)+'</b><span hidden class="tag">'+o.name+'</span></button>').join('')+'<span class="maplabel">Mandovi<br>Estuary</span>'
 const pins=[...document.querySelectorAll('.pin')]
 function move(el,x,y){el.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)'}
+const eventPin=$('#event-pin')
+let featured=null
+function showActivity(riderY){
+ const warning=alertsById[currentId] && !banner.classList.contains('leaving')
+ const item=touring && !warning ? activityAt(metres) : null
+ if(!item){eventPin.hidden=true;featured=null;return}
+ if(featured!==item){
+  featured=item
+  eventPin.className='event-pin '+item.kind
+  eventPin.hidden=false
+  eventPin.innerHTML='<i>'+ico(item.kind==='stage'?'Headphones':'Stall')+'</i>'+
+    '<span><b>'+item.name+'</b><small>'+item.time+' · Sample event</small></span>'+ico('ChevronRight')
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    eventPin.animate([{opacity:0,scale:'.9'},{opacity:1,scale:'1'}],{duration:280,easing:'ease-out'})
+ }
+ const [x,y]=project(item.xy,cam.three?14:0)
+ const width=eventPin.offsetWidth
+ const left=clamp(x-width*.71,9,W-width-9)
+ eventPin.style.setProperty('--point',clamp(x-left,16,width-16)+'px')
+ // Keep the card above the arrow as the venue moves down the screen.
+ const height=eventPin.offsetHeight
+ const top=Math.max($('#tourHead').getBoundingClientRect().bottom+6,Math.min(y-15,riderY-41)-height)
+ eventPin.style.setProperty('--stem',Math.max(0,y-top-height+6)+'px')
+ move(eventPin,left,top)
+}
+function activityDetail(){
+ if(!featured)return
+ const o=featured, resume=playing
+ dialog(o.name,'<div class="small event-meta">'+ico(o.kind==='stage'?'Headphones':'Stall')+
+   'Campal · '+o.hours+'<span class="sample">Sample event</span></div><p>'+o.description+'</p>'+
+   '<p class="small">Illustrative time and location. This listing is fictional.</p>'+
+   '<button class="primary" data-action="'+(resume?'resume':'close')+'">'+ico(resume?'Play':'MapPin')+
+   (resume?'Continue ride':'Back to ride')+'</button>')
+}
 function markers(){
  const point=touring?at(metres):visitor,[gx,gy]=project(point)
+ showActivity(gy)
  move(gps,gx-(touring?22:11.5),gy-(touring?22:11.5))
  if(touring){
  const b=project(at(metres+10)),a=project(at(metres-10))
@@ -70,7 +107,7 @@ function home(){
  for(const el of chips.children){el.classList.toggle('selected',el.textContent===filter);el.setAttribute('aria-pressed',el.textContent===filter)}
  let cards=ordered()
  if(filter==='Explore')cards.sort((a,b)=>Number(!!b.photo)-Number(!!a.photo))
- sheet.innerHTML='<div class="line"><h2>'+(filter==='Explore'?'Around you':filter)+'</h2><button class="primary tourbutton" data-action="tour">'+ico('Play')+'Preview ride</button></div><div class="scroll">'+cards.map(o=>'<button class="place" data-action="place-'+o.id+'">'+thumb(o)+'<b>'+o.name+'</b><span class="meta">'+ico('MapPin')+fmt(dist(o.p,visitor))+'</span></button>').join('')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+(live?'Device location':'Panaji')+' · Simulated road alerts</button>'
+ sheet.innerHTML='<div class="line"><h2>'+(filter==='Explore'?'Around you':filter)+'</h2><button class="primary tourbutton" data-action="tour">'+ico('Play')+'Preview ride</button></div><div class="scroll">'+cards.map(o=>'<button class="place" data-action="place-'+o.id+'">'+thumb(o)+'<b>'+o.name+'</b><span class="meta">'+ico('MapPin')+fmt(dist(o.p,visitor))+'</span></button>').join('')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+(live?'Device location':'Panaji')+' · Simulated alerts &amp; events</button>'
  layout();repaint()
 }
 function center(p,z=1){cam.x=p[0];cam.y=p[1];cam.zoom=z;repaint()}
@@ -103,7 +140,7 @@ function useGPS(){
  live=true;visitor=p;focusId=-1;center(p);home()
  },()=>{stopGPS();home();notice('Location unavailable. Choose an area instead.')},{enableHighAccuracy:true,timeout:12000,maximumAge:5000})
 }
-let lastTime,rideFrame,currentId=-1,saved,spoken=''
+let lastTime,holdUntil=0,rideFrame,currentId=-1,saved,spoken=''
 let rate=1
 const alerts=places.filter(o=>o.simulated).sort((a,b)=>a.m-b.m)
 
@@ -117,6 +154,7 @@ function follow(p){
 }
 function pause(){
  playing=false;cancelAnimationFrame(rideFrame)
+ holdUntil=0;lastChime=-1
  guidance.stop()
  if(touring)playIcon()
 }
@@ -129,7 +167,7 @@ function playIcon(){
  play.innerHTML=ico(playing?'Pause':metres>=total?'RotateCcw':'Play')
  play.setAttribute('aria-label',playing?'Pause':metres>=total?'Replay':'Play')
 }
-function rideTo(m){
+function rideTo(m,opening=false){
  metres=clamp(m,0,total)
  const p=at(metres)
  follow(p)
@@ -137,12 +175,16 @@ function rideTo(m){
  const remain=fmt(total-metres)+' left',area=near(p)+' · Panaji'
  if($('#remain').textContent!==remain)$('#remain').textContent=remain
  if($('#area').textContent!==area)$('#area').textContent=area
- updateBanner()
+ if(!opening)updateBanner()
  if(metres>=total)pause()
  playIcon()
 }
 function advance(t){
  if(!playing)return
+ if(holdUntil){
+  if(voice && t<holdUntil){rideFrame=requestAnimationFrame(advance);return}
+  holdUntil=0;lastTime=t;updateBanner()
+ }
  if(t-lastTime<16){rideFrame=requestAnimationFrame(advance);return}
  const dt=clamp(t-lastTime,0,220)*rate/1000
  lastTime=t
@@ -151,20 +193,27 @@ function advance(t){
 }
 function play(){
  if(voice)guidance.unlock()
- if(metres>=total){spoken='';rideTo(0)}
- playing=true;updateBanner();lastTime=performance.now();playIcon();rideFrame=requestAnimationFrame(advance)
+ if(metres>=total){spoken='';clearAlert();rideTo(0,true)}
+ playing=true
+ lastTime=performance.now()
+ // The first raised road is already 200 m away at the start. Keep
+ // the rider stationary for its cue so no warning distance is lost.
+ if(metres===0 && banner.hidden && guidance.ring())holdUntil=lastTime+1000
+ else updateBanner()
+ playIcon()
+ rideFrame=requestAnimationFrame(advance)
 }
 function enterRide(auto){
- saved={...cam};touring=true;spoken=''
+ saved={...cam};touring=true;spoken='';voice=true
  if(live){stopGPS();visitor=at(0);saved.x=visitor[0];saved.y=visitor[1]}
  $('#head').hidden=$('#controls').hidden=true
  $('#tourHead').hidden=false
  $('#tourHead').innerHTML=ico('Route')+'<span>Miramar → Santa Inez<small id="area"></small></span>'+action('exit','Exit ride','X','circle')
  gps.className='moving';gps.innerHTML=ico('Navigation')
- sheet.innerHTML='<div class="line"><b>Miramar</b><b>Santa Inez</b></div><input id="range" type="range" min="0" max="'+total+'" step="any" aria-label="Distance along ride in metres"><div class="bar">'+action('reset','Restart','RotateCcw')+action('play','Play','Play','play')+'<span id="remaining"><b id="remain"></b><small>Swipe map to travel</small></span><button class="rate" aria-label="Change playback speed" data-action="rate">'+rate+'×</button>'+action('voice','Voice alerts',voice?'Volume2':'VolumeX','audio')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+'Simulated road alerts</button>'
+ sheet.innerHTML='<div class="line"><b>Miramar</b><b>Santa Inez</b></div><input id="range" type="range" min="0" max="'+total+'" step="any" aria-label="Distance along ride in metres"><div class="bar">'+action('reset','Restart','RotateCcw')+action('play','Play','Play','play')+'<span id="remaining"><b id="remain"></b><small>Swipe map to travel</small></span><button class="rate" aria-label="Change playback speed" data-action="rate">'+rate+'×</button>'+action('voice','Voice alerts',voice?'Volume2':'VolumeX','audio')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+'Simulated alerts &amp; events</button>'
  $('.audio').setAttribute('aria-pressed',voice)
  $('#range').oninput=e=>{pause();spoken='';rideTo(+e.target.value)}
- layout();rideTo(0);if(auto)play()
+ layout();rideTo(0,auto);if(auto)play()
 }
 function choose(n){
  stopGPS();visitor=localities[n][1];focusId=-1;filter='Explore';chips.scrollLeft=0
@@ -181,8 +230,9 @@ document.addEventListener('click',e=>{
  const [key,arg]=b.dataset.action.split('-')
  switch(key){
  case 'place':return detail(+arg)
+ case 'event':return activityDetail()
  case 'alert':if(currentId>=0)detail(currentId);return
- case 'info':return dialog('About this pilot','<p class="small">Miramar · Campal · Santa Inez</p><p><b>Mapped</b> · Streets, shoreline and trees use OpenStreetMap. Building outlines combine OpenStreetMap and Microsoft satellite detections. Distances on cards are straight-line estimates.</p><p><b>Illustrated</b> · Heights use mapped floor counts, Google Open Buildings 2023 estimates or approximate defaults. Trees, roof details, landmarks and photos are illustrative.</p><p><b>Simulated</b> · The ride, raised sections, traffic, crossings and works are examples. No live road or government feed is connected. Do not use for navigation.</p><p>Optional GPS stays on this device. Starting a ride stops GPS.</p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><p class="small"><a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft building footprints</a> (<a href="microsoft-LICENSE.txt" target="_blank" rel="noopener">CDLA</a>) · <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Google Open Buildings Temporal</a> · Modified Copernicus Sentinel data (2023)</p>')
+ case 'info':return dialog('About this pilot','<p class="small">Miramar · Campal · Santa Inez</p><p><b>Mapped</b> · Streets, shoreline and trees use OpenStreetMap. Building outlines combine OpenStreetMap and Microsoft satellite detections. Distances on cards are straight-line estimates.</p><p><b>Illustrated</b> · Heights use mapped floor counts, Google Open Buildings 2023 estimates or approximate defaults. Trees, roof details, landmarks and photos are illustrative.</p><p><b>Simulated</b> · The ride, road alerts and two Campal events are fictional examples. No live road or government feed is connected. Do not use for navigation.</p><p>Optional GPS stays on this device. Starting a ride stops GPS.</p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><p class="small"><a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft building footprints</a> (<a href="microsoft-LICENSE.txt" target="_blank" rel="noopener">CDLA</a>) · <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Google Open Buildings Temporal</a> · Modified Copernicus Sentinel data (2023)</p>')
  case 'locations':case 'locate':return dialog('Your location',options('gps','Use my location','LocateFixed','GPS within the pilot area')+localities.map(([name],i)=>options('local-'+i,name,'MapPin','Panaji')).join(''))
  case 'search':dialog('Search the map','<input id="query" type="search" placeholder="Places, alerts or services" aria-label="Search places"><div id="results"></div>');search();$('#query').oninput=e=>search(e.target.value);$('#query').focus();return
  case 'layers':return dialog('Map layers','<div class="buttons">'+['3D','2D'].map((n,i)=>'<button data-action="view-'+n+'" class="pill '+(cam.three===!i?'active':'')+'">'+n+' view</button>').join('')+'</div>'+Object.entries(categories).map(([name,icon])=>options('filter-'+name,name,icon,filter===name?'Selected':'')).join(''))
@@ -199,15 +249,15 @@ document.addEventListener('click',e=>{
  else {const o=ordered()[0];focusId=o.id;center(o.p,filter==='Traffic'?.76:1)}
  chips.querySelector('.selected').scrollIntoView({block:'nearest',inline:'nearest'});break
  case 'plus':case 'minus':cam.zoom=clamp(cam.zoom*(key==='plus'?1.3:1/1.3),.55,3.5);repaint();break
+ case 'resume':play();break
  case 'tour':enterRide(true);break
  case 'exit':pause();touring=false;cam=saved;home();break
  case 'play':playing?pause():play();break
- case 'reset':pause();spoken='';rideTo(0);break
+ case 'reset':pause();spoken='';clearAlert();rideTo(0,true);break
  case 'rate':
  rate=rate===1?1.5:rate===1.5?2:1
  b.textContent=rate+'×';break
  case 'voice':
-
  voice=!voice;b.innerHTML=ico(voice?'Volume2':'VolumeX');b.setAttribute('aria-pressed',voice)
  if(voice){
   guidance.unlock()
@@ -215,7 +265,7 @@ document.addEventListener('click',e=>{
   if(item?.simulated && item.m>metres){
     spoken=currentId;guidance.speak(alertsById[currentId][0])
   }else guidance.speak('enabled')
- }else guidance.stop()
+ }else {guidance.stop();lastChime=-1}
  break
  }
 })

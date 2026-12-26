@@ -269,6 +269,58 @@ for(let i=objects.length-1;i>=0;i--){
  (Math.abs(o.xy[0]-church[0])<22&&Math.abs(o.xy[1]-church[1])<31))objects.splice(i,1)
 }
 objects.push({xy:church,landmark:'church',h:40},{xy:kala,landmark:'kala',h:25})
+// Fictional evening activities on the Campal leg, visible only in the ride.
+const activities=[
+  {xy:[712,-906],kind:'stage',from:1182,to:1330,name:'Sunset DJ set',time:'6 pm',hours:'6 – 9 pm',
+    description:'An open-air DJ set on the Campal waterfront, with a small dance floor and sunset views over the Mandovi.'},
+  {xy:[816,-1028],kind:'market',from:1340,to:1485,name:'Night market',time:'7 pm',hours:'7 – 10 pm',
+    description:'Browse Goan pottery, handmade jewellery and local snacks at a lantern-lit market on the way to Kala Academy.'}
+]
+function activityAt(m){
+  return activities.find(o=>m>=o.from && m<o.to)
+}
+objects.push(...activities.map(item=>({xy:item.xy,h:10,activity:item.kind})))
+function drawActivity(o){
+  const [x,y]=o.xy
+  const p=(a,b,z)=>project([x+a,y+b],z)
+  const part=(a,b,w,d,h,z,color,roof=color)=>block(x+a,y+b,w,d,h,0,z,color,roof,true)
+  const lamp=(a,b,z,r,col)=>{
+    const [u,v,k]=p(a,b,z)
+    oval(u,v,k*r*1.65,k*r*1.65,col+'55')
+    oval(u,v,k*r,k*r,col)
+  }
+  if(o.activity==='stage'){
+    part(0,0,24,14,.8,0,'#412545','#624661')
+    part(0,-5,20,1,9,1,'#301c4f')
+    // Lit equaliser bars behind the decks.
+    for(let j=-6;j<=6;j++){
+      const height=2+Math.sin(j*4.1)**2*4.2
+      part(j*1.23,-4.2,.8,.5,height,2,['#ef78ce','#ffd673','#7cdeff'][(j+6)%3])
+    }
+    for(const side of [-1,1]){
+      part(side*10,1,3,3,7,1,'#292236')
+      for(const z of [2.7,5.9])lamp(side*10,2.5,z,.85,'#e2abfe')
+    }
+    part(0,1,8,3,3,1,'#311a50','#f4bad4')
+    part(0,-5,24,3,.7,10,'#61299e','#da68d6')
+    for(let j=-3;j<=3;j++)lamp(j*3,-3.3,10,.64,'#fff8b5')
+  }else{
+    for(const [a,b,col] of [[-10,-4,'#d55927'],[0,-4,'#0e988b'],[10,-4,'#e44d52'],[-5,6,'#e79731'],[5,6,'#188688']]){
+      part(a,b,7,5,3,0,'#9b5432','#ffc86d')
+      for(const side of [-1,1])part(a+side*3,b,.42,.5,4,2,'#764022')
+      for(let j=0;j<7;j++){
+        const u=a-4.2+j*1.2
+        poly([p(u,b-3,5),p(u+1.2,b-3,5),p(u+1.2,b,8),p(u,b,8)],j%2?'#fff6cd':col)
+        poly([p(u,b,8),p(u+1.2,b,8),p(u+1.2,b+3,5),p(u,b+3,5)],j%2?'#fffef7':col)
+      }
+    }
+  }
+  const cable=[]
+  for(let j=-6;j<=6;j++)cable.push(p(j*2.5,10,6+.09*j*j))
+  for(const side of [-1,1])stroke([p(15*side,10,0),p(15*side,10,9.3)],'#664329',1.6)
+  stroke(cable,'#554232',1)
+  for(let j=-6;j<=6;j++)lamp(j*2.5,10,5.8+.09*j*j,.52,'#ffef96')
+}
 // Landmark details use local coordinates relative to the footprint centre.
 function special(o){
  const [x,y]=o.xy
@@ -463,6 +515,7 @@ function draw(){
  }
  let visible=[]
  for(let o of objects){
+  if(o.activity&&!touring)continue
   if(!inView(o.xy[0],o.xy[1],o.tree!=null?o.h:85))continue
   const a=project(o.xy),r=o.h*a[2]
   if(a[0]<-130||a[0]>W+130||a[1]<-65||a[1]>H+r+55||a[3]<-F/k)continue
@@ -484,6 +537,7 @@ function draw(){
  let [x,y,z]=o.pos,r=o.h*z
  if(o.tree!=null)g.drawImage(sprites[o.tree],x-r*.56,y-r*(cam.three?1:.65),r*1.12,r*1.14)
  else if(o.lamp)lamp(o)
+ else if(o.activity)drawActivity(o)
  else if(o.landmark)special(o)
  else if(o.car)block(...o.xy,5.8,2.8,2.3,o.angle,0,'#434b50',o.tone,true)
  else house(o.p,o.h,o.tone,o.roof)

@@ -109,3 +109,16 @@ button>*{pointer-events:none}
  .intro-progress{margin:0 auto;width:85%}
  .birds{display:none}
 }
+
+/* A single map-anchored label for the two Campal activities. */
+.event-pin{position:absolute;left:0;top:0;z-index:1;gap:8px;background:#fffcf5;color:#172f31;box-shadow:0 4px 13px #1a213d40,0 1px 2px #1a213d2a;padding:9px 8px 9px 10px;text-align:left;border-radius:17px;transform-origin:var(--point) bottom;white-space:nowrap;will-change:transform}
+.event-pin:before{content:"";position:absolute;top:100%;left:var(--point);width:2px;height:var(--stem);background:#fffbed;border-radius:2px;box-shadow:0 1px 3px #00152e99;pointer-events:none}
+.event-pin:after{content:"";position:absolute;left:calc(var(--point) - 7px);bottom:-6px;transform:rotate(45deg);width:14px;height:14px;border-radius:0 0 4px;background:inherit}
+.event-pin i{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;color:white;background:linear-gradient(145deg,#893ed2,#472174)}
+.event-pin.market i{background:linear-gradient(145deg,#ec7935,#a5311b)}
+.event-pin b{display:block;font-size:14px;line-height:1.25;letter-spacing:-.02em}
+.event-pin small{display:block;color:#506362;font-size:11px;margin-top:2px}
+.event-pin>svg{width:15px;height:15px;color:#486462}
+.event-pin:active i{filter:brightness(.85)}
+.event-meta .sample{margin-left:auto}
+@media(max-width:365px){.event-pin{gap:5px;padding:7px}.event-pin i{width:31px;height:31px}.event-pin b{font-size:13px}.event-pin small{font-size:10.5px}}

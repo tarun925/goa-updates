@@ -9,12 +9,30 @@ const guidance = (() => {
   }
   let ctx, source, serial = 0
   const buffers = new Map()
+  let bell
+  // Two short strikes in one local buffer, so the second ring doesn't
+  // depend on JS timers or network latency during the map animation.
+  function makeBell(ctx){
+    const sound=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+    const data=sound.getChannelData(0)
+    for(const onset of [0,.378]){
+      for(let i=Math.round(onset*ctx.sampleRate);i<data.length;i++){
+        const t=i/ctx.sampleRate-onset
+        const phase=2*Math.PI*858*t
+        const envelope=Math.min(1,t/.006)*Math.exp(-5.9*t)*Math.min(1,(1-onset-t)/.025)
+        data[i]+=envelope*(.16*Math.sin(phase)+.083*Math.sin(phase*1.008)
+          +.115*Math.sin(phase*2.527)*Math.exp(-2*t)+.05*Math.sin(phase*3.913)*Math.exp(-9*t))
+      }
+    }
+    return sound
+  }
   function unlock() {
     try {
       const Audio = window.AudioContext || window.webkitAudioContext
       if (!Audio) return
       ctx ||= new Audio()
       if (ctx.state !== 'running') ctx.resume().catch(()=>{})
+      bell ||= makeBell(ctx)
       for (const key in phrases) {
         if (!buffers.has(key)) buffers.set(key, fetch('voice/'+key+'.mp3')
           .then(res=>res.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>null))
@@ -26,23 +44,33 @@ const guidance = (() => {
     if(source){source.stop();source=null}
     window.speechSynthesis?.cancel()
   }
+  function playBuffer(buffer){
+    source=ctx.createBufferSource()
+    source.buffer=buffer
+    source.connect(ctx.destination)
+    source.start()
+  }
+  function ring(){
+    if(!voice || !touring || !playing || document.hidden || !bell)return false
+    stop()
+    playBuffer(bell)
+    return true
+  }
   async function speak(key){
     stop()
     const ticket=serial, clip=await buffers.get(key)
     if(ticket!==serial || !voice || !touring || document.hidden) return
     if(clip && ctx?.state==='running'){
-      source=ctx.createBufferSource()
-      source.buffer=clip
-      source.connect(ctx.destination)
-      source.start()
+      playBuffer(clip)
     } else if(window.speechSynthesis && window.SpeechSynthesisUtterance){
       const msg=new SpeechSynthesisUtterance(phrases[key])
       msg.lang='en-IN'
+      msg.rate=1.09
       msg.onerror=e=>{if(ticket===serial && e.error!=='canceled')notice('Audio unavailable. Visual alerts are on.')}
       speechSynthesis.speak(msg)
     } else notice('Audio unavailable. Visual alerts are on.')
   }
-  return {unlock,stop,speak}
+  return {unlock,stop,speak,ring}
 })()
 
 const alertsById={
@@ -51,6 +79,17 @@ const alertsById={
   5:['works','Roadworks','Lane narrows · Campal'],
   6:['traffic','Traffic ahead','Waterfront congestion'],
   7:['crossing','Crossing ahead','Pedestrians · Santa Inez']
+}
+// The rider covers fewer metres while braking. Look ahead one real
+// second at the selected playback speed, including the next slowdown.
+let lastChime=-1
+function prepareWarning(){
+  if(!voice||!playing)return
+  const upcoming=alerts.find(o=>o.m-metres>200)
+  if(!upcoming || lastChime===upcoming.id || upcoming.m-metres>200+26*rate)return
+  let m=metres
+  for(let i=0;i<20;i++)m+=speedAt(m)*rate/20
+  if(m>=upcoming.m-200 && guidance.ring())lastChime=upcoming.id
 }
 let hideTimer,shownKey=''
 function clearAlert(){
@@ -62,12 +101,13 @@ function clearAlert(){
   $('#announce').textContent=''
 }
 function updateBanner(){
+  prepareWarning()
   const next=alerts.find(o=>o.m>=metres&&o.m-metres<=200)
   const queued=metres>=trafficStart && metres<trafficEnd
   // Avoid very short gaps and pop-ups between two successive warnings.
   const justPassed=alerts.find(o=>o.id!==6&&metres>o.m&&metres-o.m<=6)
   const active=queued?places[6]:next||justPassed
-  const id=active?.id??(metres>1380&&metres<=1720?1:metres>crossing?2:-1)
+  const id=active?.id??(metres>=1490&&metres<=1720?1:metres>crossing?2:-1)
   const place=places[id]
   if(!place){
     if(shownKey && !banner.classList.contains('leaving')){

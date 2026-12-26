@@ -6,9 +6,11 @@ Mobile tourist map prototype for the Panaji shoreline. No API keys, backend, bui
 
 Open in portrait. Tap **Preview ride** for the accelerated 2.15 km Miramar → Campal → Santa Inez journey. The ride slows on approach to hazards, stays on the main road at Kala Academy and zooms in for the arrival at Santa Inez. Tap the speed control to cycle between 1×, 1.5× and 2×. Pause and swipe up or down on the map or drag the distance slider to present at your own pace. Tap a warning or landmark for details. The location menu switches the visitor's position. Layers changes between a tilted perspective and an overhead plan.
 
+Two fictional Campal activities appear on the left of the route between the slow traffic and Kala Academy. Look for the sunset DJ set around 1,260 m and the night market around 1,420 m. Tap a map label to pause and read the details. These sample events use no audio or live listings.
+
 ## Run or deploy
 
-Serve the static directory with `python3 -m http.server 8080 --directory dist`. Import the repository root into Vercel using the included vercel.json. No environment variables are needed. Device location requires browser permission and HTTPS or localhost. GPS positions are processed locally in the pilot and never sent to a backend. Tapping Preview ride enables bundled English audio prompts for the five road events. Use the speaker to toggle audio. Browser speech synthesis is a fallback. Warnings appear up to 200 m ahead and intensify within 50 m. Alerts operate only in the foreground during the simulated ride.
+Serve the static directory with `python3 -m http.server 8080 --directory dist`. Import the repository root into Vercel using the included vercel.json. No environment variables are needed. Device location requires browser permission and HTTPS or localhost. GPS positions are processed locally in the pilot and never sent to a backend. Tapping Preview ride enables audio for each new ride. Five simulated road hazards each get a one-second double chime followed by an English prompt, sped up by 9% with pitch preserved. The first chime plays before departure. Later cues use the route speed profile and playback rate to anticipate the 200 m threshold. The speaker mutes both sounds for the current ride. Pausing or seeking stops audio immediately. Manual scrubbing shows alerts directly without a chime. Browser speech synthesis is a fallback. Warnings appear up to 200 m ahead and intensify within 50 m. Alerts operate only in the foreground during the simulated ride.
 
 ## Data confidence
 
