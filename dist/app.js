@@ -170,7 +170,7 @@ function pause(){
  playing=false;cancelAnimationFrame(rideFrame)
  holdUntil=0;lastChime=-1
  guidance.stop()
- if(touring)playIcon()
+ if(touring){playIcon();repaint()}
 }
 function playIcon(){
  const play=$('.play')
@@ -270,7 +270,7 @@ document.addEventListener('click',e=>{
  if(filter==='Explore')center(visitor)
  else {const o=ordered()[0];focusId=o.id;center(o.p,filter==='Traffic'?.76:1)}
  chips.querySelector('.selected').scrollIntoView({block:'nearest',inline:'nearest'});break
- case 'plus':case 'minus':cam.zoom=clamp(cam.zoom*(key==='plus'?1.3:1/1.3),.55,3.5);repaint();break
+ case 'plus':case 'minus':cam.zoom=clamp(cam.zoom*(key==='plus'?1.3:1/1.3),.55,7.5);repaint();break
  case 'resume':play();break
  case 'tour':enterRide(true);break
  case 'exit':pause();touring=false;restoreTrip();cam=saved;home();break
@@ -304,7 +304,7 @@ canvas.onpointermove=e=>{
  fingers.set(e.pointerId,[e.clientX,e.clientY])
  const dx=e.clientX-prev[0],dy=e.clientY-prev[1]
  if(touring){rideTo(metres-dy*2.8);return}
- if(delta)cam.zoom=clamp(cam.zoom*gap()/delta,.55,3.5)
+ if(delta)cam.zoom=clamp(cam.zoom*gap()/delta,.55,7.5)
  else {
  cam.x=clamp(cam.x+(-dx*c+dy*s/cosT)/k,-380,1620)
  cam.y=clamp(cam.y+(-dx*s-dy*c/cosT)/k,-1480,580)

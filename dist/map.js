@@ -120,12 +120,84 @@ region.trees.forEach(([x,y,r])=>objects.push({xy:[x,y],h:Math.abs(r),tree:r<0||r
 region.lamps.forEach(p=>objects.push({xy:p,h:7,lamp:true}))
 region.signals.forEach(p=>objects.push({xy:p,h:5,lamp:true,signal:true}))
 const shore=region.coast,water=[...shore,[-4300,3000],[-4300,-4600],[2400,-4600]]
+// Sculta meshes are baked once. Project only the parts visible at this scale.
+function model(name,x,y,z,angle,color,wheel=false){
+ const {vertices,faces}=models[name],u=Math.cos(angle),v=Math.sin(angle)
+ const points=vertices.map(([i,j,h])=>{
+   if(wheel)[j,h]=[-h,j]
+   return project([x+i*u-j*v,y+i*v+j*u],z+h)
+ })
+ for(const face of faces){
+  const a=points[face[0]],b=points[face[1]],d=points[face[2]]
+  if((b[0]-a[0])*(d[1]-a[1])<=(b[1]-a[1])*(d[0]-a[0]))continue
+  const ring=face.map(i=>points[i])
+  const side=face.some(i=>vertices[i][2]!==vertices[face[0]][2])
+  poly(ring,color)
+  if(side&&!wheel)poly(ring,ring.reduce((n,q)=>n+q[0],0)/ring.length>project([x,y],z)[0]?'#15253255':'#471d1030')
+ }
+}
 const cars=[]
-for(let i=0;i<33;i++){
- let m=rnd()*total,p=at(m),a=at(m-4),b=at(m+4),angle=Math.atan2(b[1]-a[1],b[0]-a[0])
- cars.push({xy:p,h:2.4,car:true,angle,tone:pick(['#f9f7ee','#005664','#f09531','#ffffff','#bd442d','#7096ac'])})
+for(const [width,path,,surface,oneway] of region.roads){
+ if(width<6||surface==='dirt')continue
+ const cumulative=[0]
+ for(let i=1;i<path.length;i++)cumulative.push(cumulative.at(-1)+dist(path[i-1],path[i]))
+ const length=cumulative.at(-1)
+ if(length<48)continue
+ const count=Math.max(1,Math.floor(length/(width>=7?78:162)))
+ for(const dir of oneway?[1]:[1,-1]){
+  const speed=width>=7?8.7:6.1
+  for(let i=0;i<count;i++){
+   const offset=(i+rnd()*.55)*length/count
+   cars.push({xy:path[0],h:1.6,car:true,tone:pick(['#eeeae2','#18677b','#e3a21b','#fafafa','#b63928','#8396a5','#303b47']),
+    update(time){
+     const m=(offset+speed*time)%length
+     const t=dir===1?m:length-m
+     let j=1
+     while(j<path.length-1&&cumulative[j]<t)j++
+     const a=path[j-1],b=path[j],len=cumulative[j]-cumulative[j-1]||1
+     const f=(t-cumulative[j-1])/len,dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len
+     const lane=oneway?0:dir*width*.23
+     this.xy=[a[0]+dx*f*len+dy*lane,a[1]+dy*f*len-dx*lane]
+     this.angle=Math.atan2(dir*dy,dir*dx)
+     this.opacity=Math.min(1,m/9,(length-m)/9)
+    }})
+  }
+ }
 }
 objects.push(...cars)
+function vehicle(o){
+ const [x,y]=o.xy,a=o.angle,u=Math.cos(a),v=Math.sin(a),scale=o.pos[2]
+ const local=(i,j)=>[x+i*u-j*v,y+i*v+j*u]
+ g.globalAlpha=o.opacity
+ if(scale<1.8||!cam.three){
+  block(x,y,4.6,2,1,a,0,'#424648',o.tone,true)
+  block(x,y,2.35,1.6,.4,a,1,'#213746','#294352',true)
+ }else{
+  if(scale>3)for(const i of [-1.39,1.39])for(const j of [-.89,.89])model('tyre',...local(i,j),.38,a,'#1d2629',true)
+  model('body',x,y,.79,a,o.tone)
+  model('cabin',...local(-.14,0),1.43,a,'#294455')
+  block(...local(-.14,0),1.98,1.16,.07,a,1.78,o.tone,o.tone,true)
+  for(const i of [-1,1])for(const j of [-1,1]){
+    const [l,t]=project(local(i*2.13,j*.56),1)
+    oval(l,t,.23*scale,.13*scale,i>0?'#fff8c8':'#ff4437')
+  }
+ }
+ g.globalAlpha=1
+}
+const calm=matchMedia('(prefers-reduced-motion: reduce)')
+let clock=0,scheduled
+function animateMap(){
+ if(document.hidden||calm.matches||playing||modal.open)return
+ repaint()
+}
+function scheduleScene(){
+ clearTimeout(scheduled)
+ if(!calm.matches&&!playing&&!document.hidden&&!modal.open)
+  scheduled=setTimeout(animateMap,cam.zoom>2?52:85)
+}
+document.addEventListener('visibilitychange',animateMap)
+calm.addEventListener('change',repaint)
+document.querySelector('#modal').addEventListener('close',repaint)
 function block(x,y,w,d,h,angle,base=0,tone='#fff9e4',roof='#d86438',flat=false){
  const u=Math.cos(angle),v=Math.sin(angle)
  let p=[[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>[x+(u*a-v*b)/2,y+(u*b+v*a)/2])
@@ -173,17 +245,17 @@ function windowPanel(style,cols,rows){
  const key=style*1000+cols*20+rows
  if(panels.has(key))return panels.get(key)
  const cv=document.createElement('canvas')
- cv.width=cols*24;cv.height=rows*20
+ cv.width=cols*40;cv.height=rows*34
  const t=cv.getContext('2d')
  t.imageSmoothingQuality='high'
  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)
-  t.drawImage(bays[style],i*24,j*20,24,20)
+  t.drawImage(bays[style],i*40,j*34,40,34)
  panels.set(key,cv)
  return cv
 }
 function facePanel(a,b,c,d,h,span,style){
  const len=dist(a,b),height=dist(a,d)
- if(len<6||height<4||h<=4)return
+ if(len<6||height<4||h<2.8)return
  const cols=clamp(Math.round(span/4.2),1,20),rows=clamp(Math.round(h/3.35),1,12)
  function edge(pt,q,u){return [pt[0]+(q[0]-pt[0])*u,pt[1]+(q[1]-pt[1])*u]}
  if(len/cols<3.7||height/rows<3){
@@ -198,7 +270,7 @@ function facePanel(a,b,c,d,h,span,style){
  const slices=Math.min(cols,Math.max(1,Math.ceil(Math.abs(height-dist(b,c))/2)))
  g.save()
  path([a,b,c,d]);g.clip()
- g.globalAlpha=.87
+ g.globalAlpha=.96
  for(let i=0;i<slices;i++){
   const u=i/slices,v=(i+1)/slices
   const l=edge(a,b,u),r=edge(a,b,v),lo=edge(d,c,u),ro=edge(d,c,v)
@@ -233,6 +305,18 @@ function house(p,h,tone,roof,base=0,flat=false){
   }
   if(h>4)stroke([...top,top[0]],'#fff2d5a8',.84)
   if(!flat&&p.length===4&&dist(top[0],top[2])>26){
+   if(dist(p[0],p[1])>7&&dist(p[1],p[2])>7&&top[0][2]>2.1){
+    const angle=Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0])
+    const loc=f=>[p[0][0]*f+p[2][0]*(1-f),p[0][1]*f+p[2][1]*(1-f)]
+    stroke([...top,top[0]],'#fff8e9',Math.min(3,top[0][2]*.42))
+    const tank=loc(.69)
+    model('tank',...tank,h+.9,angle,'#41555a')
+    model('lid',...tank,h+1.85,angle,'#293a40')
+    const vent=loc(.34)
+    model('vent',...vent,h+.55,angle,'#c6c5b8')
+    model('fan',...vent,h+1.12,angle,'#536366')
+    return
+   }
    const inset=top.map(([x,y])=>[cx+(x-cx)*.85,cy+(y-cy)*.85])
    stroke([inset[3],inset[0],inset[1]],'#6d5a494d',1.4)
    const center=[(p[0][0]+p[2][0])/2,(p[0][1]+p[2][1])/2]
@@ -255,6 +339,13 @@ function house(p,h,tone,roof,base=0,flat=false){
     for(let i=1;i<rows;i++){
      let f=i/rows
      stroke([[l[0]+(z[0]-l[0])*f,l[1]+(z[1]-l[1])*f],[r[0]+(t[0]-r[0])*f,r[1]+(t[1]-r[1])*f]],'#61240946',.68)
+    }
+    if(dist(l,r)>52){
+     const n=Math.min(80,Math.floor(dist(l,r)/3))
+     for(let j=1;j<n;j++){
+      const t0=j/n
+      stroke([[l[0]+(r[0]-l[0])*t0,l[1]+(r[1]-l[1])*t0],[z[0]+(t[0]-z[0])*t0,z[1]+(t[1]-z[1])*t0]],'#ffcc8e50',.82)
+     }
     }
     stroke([l,z],'#ffc89895',.8);stroke([l,r],'#6e352872',.9)
   }
@@ -438,6 +529,44 @@ function ground(){
    g.drawImage(terrain,(u+1750-X/scale)*unit,(v+2330-depth-step/2)*unit,width*unit,step*unit,0,i,W,3.08)
  }
 }
+// A repeatable fine-grain layer over the projected land and road materials.
+function grainTexture(){
+ const cv=document.createElement('canvas')
+ cv.width=cv.height=256
+ const ctx=cv.getContext('2d'),pixels=ctx.createImageData(256,256)
+ for(let i=0;i<pixels.data.length;i+=4){
+  const l=rnd()>.51?245:23
+  pixels.data.set([l,l,l,rnd()*32],i)
+ }
+ ctx.putImageData(pixels,0,0)
+ return g.createPattern(cv,'repeat')
+}
+const grain=grainTexture()
+function coastDetail(line){
+ g.save()
+ for(let i=0;i<3;i++){
+  const phase=(clock*.25+i/3)%1
+  g.globalAlpha=.45*(1-phase)
+  g.setLineDash([14+12*i,4,24,11])
+  g.lineDashOffset=clock*3
+  stroke(line,'#e5fffc',Math.max(1,(1+phase*23)*k))
+ }
+ g.restore()
+}
+function beachDetail(p){
+ const [x,y,z]=project(p[0])
+ if(!Number.isFinite(x+y+z))return
+ g.save();path(p.map(v=>project(v)));g.clip()
+ const sand=g.createLinearGradient(0,0,W,H)
+ sand.addColorStop(0,'#f2dfa8');sand.addColorStop(.58,'#e4c084');sand.addColorStop(1,'#c59a60')
+ g.fillStyle=sand;g.fillRect(0,0,W,H)
+ for(let i=0;i<1200;i++){
+  const [u,v,r]=project([-460+((i*137.81)%610),-440+((i*71.043)%1420)])
+  if(u<0||u>W||v<0||v>H)continue
+  oval(u,v,r*2.4,r*.43,i%2?'#fff9df53':'#90623e25')
+ }
+ g.restore()
+}
 function roadSurface(){
  const segments=[]
  for(const {w,p,x,y,r,lanes,surface,oneway} of roadBounds){
@@ -484,6 +613,8 @@ function lamp(o){
 }
 
 function draw(){
+ clock=calm.matches?0:performance.now()/1000
+ scheduleScene()
  X=W*.48;Y=H*.465;F=H*.82;k=Math.min(W/480,H/790)*cam.zoom;tilt=cam.three?.878:0;cosT=Math.cos(tilt);sinT=Math.sin(tilt);s=Math.sin(cam.angle);c=Math.cos(cam.angle)
  let grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#629e7d');grad.addColorStop(.37,'#adbc87');grad.addColorStop(1,'#dfcc9e');g.fillStyle=grad;g.fillRect(0,0,W,H)
  ground()
@@ -495,19 +626,21 @@ function draw(){
  for(let i=9;i>0;i--)stroke(shoreLine,'#88d6b415',i*13*k)
  for(const [x,y,w] of seaDots){
   if(!inView(x,y,10))continue
-  const a=project([x,y]);if(a[0]<0||a[0]>W||a[1]<0||a[1]>H)continue
-  g.fillStyle=w<4?'#faffff5e':'#bafff524';g.fillRect(a[0],a[1],w*a[2],.85)
+  const a=project([x+Math.sin(clock*.85+y)*1.3,y]);if(a[0]<0||a[0]>W||a[1]<0||a[1]>H)continue
+  g.globalAlpha=.58+.38*Math.sin(clock*1.7+x);g.fillStyle=w<4?'#faffff5e':'#bafff524';g.fillRect(a[0],a[1],w*a[2],.85)
  }
+ g.globalAlpha=1;coastDetail(shoreLine)
  for(const b of boats){
- const [x,y,z]=project(b);g.save();g.translate(x,y);g.rotate(-.28);g.scale(z,z)
+ const [x,y,z]=project(b);g.save();g.translate(x,y);g.rotate(-.28+.035*Math.sin(clock+x));g.scale(z,z)
  oval(0,2,11,3,'#104e6377');poly([[-11,-2],[11,-2],[6,2],[-7,2]],'#fff3d4');poly([[0,-19],[0,-4],[8,-4]],'#fffbe8');poly([[-1,-15],[-1,-4],[-7,-4]],'#ffb56b');g.restore()
  }
  g.restore();g.lineJoin='round';g.lineCap='round'
  for(const [kind,p] of region.zones){let a=projected(p)
-  if(kind===0)stroke(a,'#48aaa3',10*k);else poly(a,['','#d7bc8fd9','#4b827d','#bdb39bbb','#6b924fa1','#385937b5','#355e4ab0'][kind])
+  if(kind===1)beachDetail(p);else if(kind===0)stroke(a,'#48aaa3',10*k);else poly(a,['','#d7bc8fd9','#4b827d','#bdb39bbb','#6b924fa1','#385937b5','#355e4ab0'][kind])
  }
  stroke(shoreLine,'#d3e2c8a0',3*k);stroke(shoreLine,'#fff',1.2*k)
  roadSurface()
+ g.fillStyle=grain;g.fillRect(0,0,W,H)
  if(touring||filter==='Traffic'){
  let seg=(a,b)=>projected([at(a),...route.filter((_,i)=>lengths[i]>a&&lengths[i]<b),at(b)])
  stroke(seg(0,total),'#fbf7e8',9);stroke(seg(0,total),'#008c88',6)
@@ -516,10 +649,11 @@ function draw(){
  }
  let visible=[]
  for(let o of objects){
+  if(o.car)o.update(clock)
   if(o.activity&&!touring&&filter!=='Events'&&filter!=='Explore')continue
   if(!inView(o.xy[0],o.xy[1],o.tree!=null?o.h:85))continue
   const a=project(o.xy),r=o.h*a[2]
-  if(a[0]<-130||a[0]>W+130||a[1]<-65||a[1]>H+r+55||a[3]<-F/k)continue
+  if(a[0]<-260||a[0]>W+260||a[1]<-65||a[1]>H+r+55||a[3]<-F/k)continue
   if(o.tree!=null&&(r<4||a[1]<-5||a[1]>H-110+r))continue
   o.pos=a;visible.push(o)
   if(o.p&&cam.three){
@@ -531,16 +665,20 @@ function draw(){
     poly([shade[i],base[i],base[j],shade[j]],'#223e371d')
    }
   }
+  else if(o.tree!=null){oval(a[0]+r*.31,a[1]+r*.1,r*.5,r*.22,'#11261940');oval(a[0],a[1],r*.19,r*.09,'#102b1a69')}
   else oval(a[0]+r*.19,a[1]+r*.08,r*.43,r*.17,'#11261960')
  }
  visible.sort((a,b)=>b.pos[3]-a.pos[3])
  for(const o of visible){
  let [x,y,z]=o.pos,r=o.h*z
- if(o.tree!=null)g.drawImage(sprites[o.tree],x-r*.56,y-r*(cam.three?1:.65),r*1.12,r*1.14)
+ if(o.tree!=null){
+   const sway=r>28?Math.sin(clock*1.2+o.xy[0])*.012:0
+   g.drawImage(sprites[o.tree],x-r*(.56+sway),y-r*(cam.three?1:.65),r*1.12,r*1.14)
+  }
  else if(o.lamp)lamp(o)
  else if(o.activity)drawActivity(o)
  else if(o.landmark)special(o)
- else if(o.car)block(...o.xy,5.8,2.8,2.3,o.angle,0,'#434b50',o.tone,true)
+ else if(o.car)vehicle(o)
  else house(o.p,o.h,o.tone,o.roof)
  }
  if(cam.three){let fog=g.createLinearGradient(0,0,0,H*.43);fog.addColorStop(0,'#dcf5efd0');fog.addColorStop(.43,'#ddf7ec50');fog.addColorStop(1,'#f7fff500');g.fillStyle=fog;g.fillRect(0,0,W,H*.43)}
