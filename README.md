@@ -8,17 +8,33 @@ Open in portrait. Tap **Preview ride** for the accelerated 2.15 km Miramar → C
 
 ## Run or deploy
 
-Serve the static directory with `python3 -m http.server 8080 --directory dist`. Import the repository root into Vercel using the included vercel.json. No environment variables are needed. Device location requires browser permission and HTTPS or localhost. GPS positions are processed locally in the pilot and never sent to a backend. Voice alerts depend on browser speech synthesis.
+Serve the static directory with `python3 -m http.server 8080 --directory dist`. Import the repository root into Vercel using the included vercel.json. No environment variables are needed. Device location requires browser permission and HTTPS or localhost. GPS positions are processed locally in the pilot and never sent to a backend. Tapping Preview ride enables bundled English audio prompts for the five road events. Use the speaker to toggle audio. Browser speech synthesis is a fallback. Warnings appear up to 200 m ahead and intensify within 50 m. Alerts operate only in the foreground during the simulated ride.
 
 ## Data confidence
 
-- **Mapped** — local street, coastline, land use and simplified building geometry from OpenStreetMap. The fixed demonstration trace includes the approach to Kala Academy. Points of interest and model placement are approximate. Card distances are straight-line distances and the ride uses metres along the trace.
-- **Illustrated** — canvas projection of 3D buildings. Footprints are simplified to rectangles, heights are estimated or exaggerated, and additional buildings, vegetation, cars, two landmark models and generated destination images are illustrative.
-- **Simulated** — all road warnings, congestion, speed breakers, work sites and ride movement. There is no live traffic, government validation, enforcement feed or verified inventory of installed speed breakers. This independent prototype is for presentations only. Do not use for navigation.
-- **Device** — optional position updates near the route. Selecting a preset or starting the ride stops GPS. No background tracking.
+- **Mapped** — 853 road and path segments, shoreline, land cover and 43 individual trees come from OpenStreetMap. The map combines 528 OpenStreetMap building outlines with 1,679 additional satellite-detected footprints from Microsoft. Derivation includes filtering, clipping and simplification. Coverage and placement may be incomplete or inaccurate.
+- **Estimated** — of 2,207 building outlines, 46 use mapped floor counts at 3.2 m per level, 1,900 use the median of valid interior samples from Google Open Buildings Temporal 2023 and 261 use footprint-size defaults. These estimates are unsuitable for measuring individual buildings.
+- **Illustrated** — the canvas renderer draws extruded polygons, roofs, windows, road markings, additional trees and cars. Kala Academy and Santa Inez Church have custom landmark models. Images are generated. No photographic 3D mesh is included.
+- **Simulated** — all road alerts, congestion, work sites, crossings and vehicle movement are presentation scenarios. No live traffic or government feed is connected. Do not use for navigation.
+- **Device** — optional position updates near the route. Choosing a preset or starting the ride stops GPS. Card distances are straight-line estimates. Ride distances follow the fixed trace.
 
 ## Attribution
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived map database in dist/region.js is distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The snapshot used the [Panaji bounding box](https://api.openstreetmap.org/api/0.6/map?bbox=73.79,15.45,73.84,15.50). To regenerate, provide this OSM XML as /tmp/goa.xml and run `python3 scripts/prepare.py` from the repository root with Shapely 2 installed. Review the coastline way IDs if source geometry changes. The app loads bundled data only.
+The derived map database in [dist/region.js](dist/region.js) is distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
-Icons by [Lucide](https://lucide.dev), see dist/lucide-LICENSE.txt.
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+- [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), India quadkey 123303002, [CDLA Permissive 2.0](dist/microsoft-LICENSE.txt).
+- [Google Open Buildings 2.5D Temporal](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1), 2023 height estimates, ODbL 1.0. Contains modified Copernicus Sentinel data (2023).
+- Icons by [Lucide](https://lucide.dev), see [license](dist/lucide-LICENSE.txt).
+
+## Development
+
+Run `node scripts/check-ride.cjs` from the repository root to check the ride. The data is already bundled. To refresh it, use Python 3 with Shapely 2.1, numpy, pyproj, rasterio and tifffile, plus curl and a filesystem supporting sparse files. The following commands use temporary paths in /tmp. Source updates can change counts. Review the coastline way IDs and the route before publishing a refresh.
+
+```sh
+curl -fsSL 'https://api.openstreetmap.org/api/0.6/map?bbox=73.79,15.45,73.84,15.50' -o /tmp/goa.xml
+curl -fsSL 'https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv' -o /tmp/links.csv
+curl -fsSL "$(grep '^India,123303002,' /tmp/links.csv | head -1 | cut -d, -f3)" -o /tmp/ms.gz
+python3 scripts/heights.py
+python3 scripts/prepare.py
+```

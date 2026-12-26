@@ -26,7 +26,7 @@ add('Campal Clinic',xy(73.815425,15.488521),'Hospital','Services','A mapped clin
 add('Unity Pharmacy',xy(73.811522,15.484881),'Pill','Services','A mapped pharmacy. Hours and stock are unconfirmed.')
 add('Slow down',at(200),'TriangleAlert','Precautions','The ride slows for a raised section of road beyond Miramar Circle.','',200)
 const localities=[['Miramar',at(0)],['Campal',at(1450)],['Santa Inez',at(total)]]
-let filter='Explore',touring=false,metres=0,playing=false,voice=false,focusId=-1,visitor=at(0),live=false,watch=null
+let filter='Explore',touring=false,metres=0,playing=false,voice=true,focusId=-1,visitor=at(0),live=false,watch=null
 const sheet=$('#sheet'),modal=$('#modal'),gps=$('#gps'),banner=$('#alert')
 const fmt=d=>d<995?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 const action=(key,label,icon,cls='')=>'<button data-action="'+key+'" class="'+cls+'" aria-label="'+label+'">'+ico(icon)+'</button>'
@@ -64,7 +64,7 @@ function markers(){
 function layout(){document.documentElement.style.setProperty('--bottom',sheet.offsetHeight+'px')}
 function home(){
  $('#head').hidden=$('#controls').hidden=false
- $('#tourHead').hidden=banner.hidden=true
+ clearAlert();$('#tourHead').hidden=true
  gps.className='';gps.innerHTML=''
  $('#locality').textContent=near(visitor)+', Panaji'
  for(const el of chips.children){el.classList.toggle('selected',el.textContent===filter);el.setAttribute('aria-pressed',el.textContent===filter)}
@@ -106,7 +106,7 @@ function useGPS(){
 let lastTime,rideFrame,currentId=-1,saved,spoken=''
 let rate=1
 const alerts=places.filter(o=>o.simulated).sort((a,b)=>a.m-b.m)
-const hints={15:'Raised road · Miramar',4:'Raised road · Campal',5:'Lane narrows near Campal',6:'Waterfront congestion',7:'Pedestrians near Santa Inez'}
+
 function follow(p){
  const academy=zone(metres,1580,1660,185,128)
  const arrival=ease((metres-total+140)/140)
@@ -115,34 +115,9 @@ function follow(p){
  const y=p[1]+(ahead[1]-p[1])*.42-29*academy+6*arrival
  center([x,y],cam.three?1.75+.52*academy+1.08*arrival:1.2)
 }
-function updateBanner(){
- const next=alerts.find(o=>o.m>=metres&&o.m-metres<=200)
- const queued=metres>=trafficStart&&metres<trafficEnd
- let id=queued?6:next?next.id:metres>1380&&metres<=1720?1:metres>crossing?2:metres>405&&metres<=460?3:-1
- const o=places[id]
- banner.hidden=!o
- currentId=id
- if(!o)return
- const d=Math.max(1,Math.ceil((queued?trafficEnd:o.m)-metres))
- const title=queued?'Traffic · '+d+' m left':o.simulated?(id===7?'Crossing':o.name)+' · '+d+' m ahead':metres>=total?'Arrived at Santa Inez':o.name
- const sub=queued?'Slower traffic ahead':o.simulated?hints[id]:metres>=total?'Explore the church':'Tap to explore'
- if(banner.dataset.event!==String(id)){
-   banner.dataset.event=id
-   banner.classList.toggle('sight',!o.simulated)
-   banner.innerHTML=ico(o.icon)+'<span><b></b><small></small></span>'+ico('ChevronRight')
- }
- const heading=banner.querySelector('b'),caption=banner.querySelector('small')
- if(heading.textContent!==title)heading.textContent=title
- if(caption.textContent!==sub)caption.textContent=sub
- if(voice&&playing&&next&&!queued&&spoken!==id){
-   spoken=id
-   const msg=new SpeechSynthesisUtterance(o.name+', '+d+' metres ahead')
-   msg.lang='en-IN';speechSynthesis.speak(msg)
- }
-}
 function pause(){
  playing=false;cancelAnimationFrame(rideFrame)
- window.speechSynthesis?.cancel()
+ guidance.stop()
  if(touring)playIcon()
 }
 function playIcon(){
@@ -175,8 +150,9 @@ function advance(t){
  if(playing)rideFrame=requestAnimationFrame(advance)
 }
 function play(){
+ if(voice)guidance.unlock()
  if(metres>=total){spoken='';rideTo(0)}
- playing=true;lastTime=performance.now();playIcon();rideFrame=requestAnimationFrame(advance)
+ playing=true;updateBanner();lastTime=performance.now();playIcon();rideFrame=requestAnimationFrame(advance)
 }
 function enterRide(auto){
  saved={...cam};touring=true;spoken=''
@@ -186,7 +162,8 @@ function enterRide(auto){
  $('#tourHead').innerHTML=ico('Route')+'<span>Miramar → Santa Inez<small id="area"></small></span>'+action('exit','Exit ride','X','circle')
  gps.className='moving';gps.innerHTML=ico('Navigation')
  sheet.innerHTML='<div class="line"><b>Miramar</b><b>Santa Inez</b></div><input id="range" type="range" min="0" max="'+total+'" step="any" aria-label="Distance along ride in metres"><div class="bar">'+action('reset','Restart','RotateCcw')+action('play','Play','Play','play')+'<span id="remaining"><b id="remain"></b><small>Swipe map to travel</small></span><button class="rate" aria-label="Change playback speed" data-action="rate">'+rate+'×</button>'+action('voice','Voice alerts',voice?'Volume2':'VolumeX','audio')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+'Simulated road alerts</button>'
- $('#range').oninput=e=>{pause();rideTo(+e.target.value)}
+ $('.audio').setAttribute('aria-pressed',voice)
+ $('#range').oninput=e=>{pause();spoken='';rideTo(+e.target.value)}
  layout();rideTo(0);if(auto)play()
 }
 function choose(n){
@@ -205,7 +182,7 @@ document.addEventListener('click',e=>{
  switch(key){
  case 'place':return detail(+arg)
  case 'alert':if(currentId>=0)detail(currentId);return
- case 'info':return dialog('About this pilot','<p class="small">Miramar · Campal · Santa Inez</p><p><b>Mapped</b> · Streets, coastline and selected places use an OpenStreetMap snapshot. Distances on cards are straight-line estimates.</p><p><b>Illustrated</b> · Building shapes, heights, extra buildings, vegetation and generated images are approximate.</p><p><b>Simulated</b> · The ride, raised sections, traffic, crossings and works are examples. No live road or government feed is connected. Do not use for navigation.</p><p>Optional GPS stays on this device. Starting a ride stops GPS.</p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>')
+ case 'info':return dialog('About this pilot','<p class="small">Miramar · Campal · Santa Inez</p><p><b>Mapped</b> · Streets, shoreline and trees use OpenStreetMap. Building outlines combine OpenStreetMap and Microsoft satellite detections. Distances on cards are straight-line estimates.</p><p><b>Illustrated</b> · Heights use mapped floor counts, Google Open Buildings 2023 estimates or approximate defaults. Trees, roof details, landmarks and photos are illustrative.</p><p><b>Simulated</b> · The ride, raised sections, traffic, crossings and works are examples. No live road or government feed is connected. Do not use for navigation.</p><p>Optional GPS stays on this device. Starting a ride stops GPS.</p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><p class="small"><a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft building footprints</a> (<a href="microsoft-LICENSE.txt" target="_blank" rel="noopener">CDLA</a>) · <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Google Open Buildings Temporal</a> · Modified Copernicus Sentinel data (2023)</p>')
  case 'locations':case 'locate':return dialog('Your location',options('gps','Use my location','LocateFixed','GPS within the pilot area')+localities.map(([name],i)=>options('local-'+i,name,'MapPin','Panaji')).join(''))
  case 'search':dialog('Search the map','<input id="query" type="search" placeholder="Places, alerts or services" aria-label="Search places"><div id="results"></div>');search();$('#query').oninput=e=>search(e.target.value);$('#query').focus();return
  case 'layers':return dialog('Map layers','<div class="buttons">'+['3D','2D'].map((n,i)=>'<button data-action="view-'+n+'" class="pill '+(cam.three===!i?'active':'')+'">'+n+' view</button>').join('')+'</div>'+Object.entries(categories).map(([name,icon])=>options('filter-'+name,name,icon,filter===name?'Selected':'')).join(''))
@@ -230,9 +207,15 @@ document.addEventListener('click',e=>{
  rate=rate===1?1.5:rate===1.5?2:1
  b.textContent=rate+'×';break
  case 'voice':
- if(!window.speechSynthesis)return notice('Voice alerts unavailable in this browser.')
+
  voice=!voice;b.innerHTML=ico(voice?'Volume2':'VolumeX');b.setAttribute('aria-pressed',voice)
- if(voice){spoken='';speechSynthesis.speak(new SpeechSynthesisUtterance('Voice alerts on'))}else speechSynthesis.cancel()
+ if(voice){
+  guidance.unlock()
+  const item=places[currentId]
+  if(item?.simulated && item.m>metres){
+    spoken=currentId;guidance.speak(alertsById[currentId][0])
+  }else guidance.speak('enabled')
+ }else guidance.stop()
  break
  }
 })
@@ -240,7 +223,7 @@ const fingers=new Map()
 function gap(){return dist(...fingers.values())}
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY])
- if(touring)pause()
+ if(touring){pause();spoken=''}
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>fingers.delete(e.pointerId)
 canvas.onpointermove=e=>{
@@ -259,7 +242,7 @@ canvas.onpointermove=e=>{
 $('#map').addEventListener('wheel',e=>{
  e.preventDefault()
  if(!touring){if(e.deltaY<=0)return;enterRide(false)}
- pause();rideTo(metres+clamp(e.deltaY,-100,100))
+ pause();spoken='';rideTo(metres+clamp(e.deltaY,-100,100))
 },{passive:false})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('resize',()=>{size();layout();repaint()})

@@ -60,49 +60,65 @@ function path(a){g.beginPath();for(let i=0;i<a.length;i++)g.lineTo(a[i][0],a[i][
 function poly(a,color){path(a);g.closePath();g.fillStyle=color;g.fill()}
 function stroke(a,color,w){path(a);g.strokeStyle=color;g.lineWidth=w;g.stroke()}
 function oval(x,y,w,h,color){g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fillStyle=color;g.fill()}
+// Layer small, lit leaf clusters over a shaded crown. Palm fronds are drawn
+// separately to preserve their silhouettes when the map is zoomed in.
 const sprites=[]
 function greenery(palm){
- let cv=document.createElement('canvas');cv.width=128;cv.height=160;const t=cv.getContext('2d')
+ const cv=document.createElement('canvas');cv.width=160;cv.height=184
+ const t=cv.getContext('2d')
  function disc(x,y,r,color){t.fillStyle=color;t.beginPath();t.arc(x,y,r,0,Math.PI*2);t.fill()}
  t.lineCap='round'
+ t.strokeStyle='#513e2b';t.lineWidth=palm?5:9
+ const cx=76+rnd()*14,cy=palm?52+rnd()*16:87
+ t.beginPath();t.moveTo(80,178);t.quadraticCurveTo(66,136,cx,cy);t.stroke()
+ t.lineWidth=2;t.strokeStyle='#b6a37b';t.stroke()
+ const hue=76+rnd()*39
  if(!palm){
- const base=pick([86,97,116,133,77,145])
- for(let j=0;j<170;j++){
- let a=rnd()*6.28,r=Math.sqrt(rnd())*43,x=62+Math.cos(a)*r,y=95+Math.sin(a)*r
- disc(x,y,4+rnd()*12,'hsl('+(base+rnd()*17)+', '+(35+rnd()*23)+'%,'+(31+(137-x-y)*.22+rnd()*20)+'%)')
- }
+  const tone=pick([0,-6,3,-2])
+  disc(80,89,51,'#1b3729')
+  const lobes=Array.from({length:40},()=>{
+   const angle=rnd()*6.28,r=Math.sqrt(rnd())*54
+   return [80+r*Math.cos(angle),82+r*Math.sin(angle),13+rnd()*14,r]
+  }).sort((a,b)=>b[3]-a[3])
+  for(const [x,y,r] of lobes){
+   const shade=clamp(28+tone+(155-x-y)*.13,17,41)
+   disc(x,y,r,'hsl('+hue+',31%,'+(shade-9)+'%)')
+   for(let i=0;i<105;i++){
+    const a=rnd()*6.28,d=Math.sqrt(rnd())*r,dx=Math.cos(a)*d,dy=Math.sin(a)*d
+    const l=clamp(shade+5-(dx+dy)*.5+rnd()*15-d*.43,12,63)
+    disc(x+dx,y+dy,1+rnd()*4.2,'hsl('+(hue+rnd()*12-l*.23)+','+(31+rnd()*19)+'%,'+l+'%)')
+   }
+  }
  }else{
- t.strokeStyle='#674526';t.lineWidth=6;t.beginPath();t.moveTo(64,153);t.quadraticCurveTo(56,114,65,64);t.stroke()
- for(let j=0;j<13;j++){
- const a=j*2.4,dx=(50+rnd()*12)*Math.cos(a),dy=37*Math.sin(a)+12
- for(let n=0;n<32;n++){
- let u=n/32,xx=63+dx*u,yy=65+dy*u-Math.sin(u*Math.PI)*21
- t.strokeStyle='hsl('+(81+30*rnd())+',55%,'+(22+j*1.9+rnd()*12)+'%)';t.lineWidth=2.4
- for(const m of [-1,1]){t.beginPath();t.moveTo(xx,yy);t.lineTo(xx+dx*.12+Math.sin(a)*m*9*(1-u),yy+dy*.2+Math.cos(a)*m*11*(1-u)+7);t.stroke()}
- }
- }
+  for(let j=0;j<19;j++){
+   const a=j*2.4,dx=(48+rnd()*22)*Math.cos(a),dy=44*Math.sin(a)+22
+   const light=26+11*rnd()-dx*.11
+   for(let m of [-1,1]){
+    for(let n=1;n<39;n++){
+     let z=n/39,u=cx+dx*z,v=cy+dy*z-Math.sin(z*Math.PI)*22
+     const s=Math.sin(Math.PI*z)*(.78+.54*rnd())
+     t.strokeStyle='hsl('+(hue+rnd()*14)+',44%,'+(light+rnd()*18-9)+'%)'
+     t.lineWidth=1.5;t.beginPath();t.moveTo(u,v)
+     t.lineTo(u+(dx*.15-Math.sin(a)*m*10)*s,v+(14+Math.cos(a)*m*9)*s);t.stroke()
+    }
+   }
+   t.beginPath();t.moveTo(cx,cy);t.quadraticCurveTo(cx+dx*.5,cy+dy*.5-42,cx+dx,cy+dy)
+   t.strokeStyle='#c6be7777';t.lineWidth=1.3;t.stroke()
+  }
  }
  sprites.push(cv)
 }
 for(let i=0;i<20;i++)greenery(i>=12)
-const objects=region.houses.map(([p,h,name])=>({p,h:h*1.38,xy:[(p[0][0]+p[2][0])/2,(p[0][1]+p[2][1])/2],tone:pick(['#fff8e7','#ffefc5','#fff9e6','#e8a566','#fce9be','#fff8e8','#ebc372','#dfa385','#bde0dd']),roof:pick(['#ae5639','#ad452a','#cc7046','#fff2d2','#b44e38','#fff2d2','#c25d3e']),name})).filter(o=>!o.name.includes('Inez Church')&&o.name!=='Kala Mandir')
-region.trees.forEach(([x,y,r])=>objects.push({xy:[x,y],h:Math.abs(r)*1.37,tree:r<0||rnd()<.23?12+Math.floor(rnd()*8):Math.floor(rnd()*12)}))
+const objects=region.houses.map(([p,h,name,source,provider,shape])=>{
+ const xy=p.reduce((a,b)=>[a[0]+b[0]/p.length,a[1]+b[1]/p.length],[0,0])
+ const tone=pick(['#d5c7b1','#e2d6c2','#e6ddd0','#c79065','#ddd4bb','#eee6d6','#deb470','#d7a086','#c4d0ce'])
+ const roof=shape==='gabled'||(h<13&&rnd()<.62)?pick(['#9a4f36','#994a35','#b96749','#994630','#985542']):'#fff2d2'
+ return {p,h,xy,tone,roof,name,source,provider}
+}).filter(o=>!o.name.includes('Inez Church')&&o.name!=='Kala Mandir')
+region.trees.forEach(([x,y,r])=>objects.push({xy:[x,y],h:Math.abs(r),tree:r<0||rnd()<.2?12+Math.floor(rnd()*8):Math.floor(rnd()*12)}))
+region.lamps.forEach(p=>objects.push({xy:p,h:7,lamp:true}))
+region.signals.forEach(p=>objects.push({xy:p,h:5,lamp:true,signal:true}))
 const shore=region.coast,water=[...shore,[-4300,3000],[-4300,-4600],[2400,-4600]]
-// Interior tree clusters between the recreation ground and the beach.
-for(let i=0;i<170;i++){
- let x=rnd()*125-175,y=rnd()*145-156
- if(x+y*.54> -179 && x+y*.26< -56)objects.push({xy:[x,y],h:rnd()*13+11,tree:i%20})
-}
-let fronds=[]
-for(let i=0;i<shore.length-1;i++){
- let a=shore[i],b=shore[i+1],n=dist(a,b)/9
- for(let j=0;j<n;j++){
-  const x=a[0]+(b[0]-a[0])*j/n,y=a[1]+(b[1]-a[1])*j/n
-  if(y>950||y< -1760)continue
-  for(let q=0;q<2;q++)fronds.push({xy:[x+22+rnd()*39,y+12+rnd()*32],h:16+rnd()*14,tree:12+(i+j+q)%8})
- }
-}
-objects.push(...fronds)
 const cars=[]
 for(let i=0;i<33;i++){
  let m=rnd()*total,p=at(m),a=at(m-4),b=at(m+4),angle=Math.atan2(b[1]-a[1],b[0]-a[0])
@@ -167,7 +183,7 @@ function windowPanel(style,cols,rows){
 function facePanel(a,b,c,d,h,span,style){
  const len=dist(a,b),height=dist(a,d)
  if(len<6||height<4||h<=4)return
- const cols=clamp(Math.round(span/4.2),1,20),rows=clamp(Math.round(h/4.4),1,12)
+ const cols=clamp(Math.round(span/4.2),1,20),rows=clamp(Math.round(h/3.35),1,12)
  function edge(pt,q,u){return [pt[0]+(q[0]-pt[0])*u,pt[1]+(q[1]-pt[1])*u]}
  if(len/cols<3.7||height/rows<3){
   for(let i=0;i<rows;i++){
@@ -195,22 +211,27 @@ function facePanel(a,b,c,d,h,span,style){
 function house(p,h,tone,roof,base=0,flat=false){
  const top=p.map(q=>project(q,h+base)),bottom=p.map(q=>project(q,base))
  if(!cam.three){poly(bottom,roof);return}
- const cx=top.reduce((a,b)=>a+b[0],0)/4,cy=top.reduce((a,b)=>a+b[1],0)/4
+ const cx=top.reduce((a,b)=>a+b[0],0)/p.length,cy=top.reduce((a,b)=>a+b[1],0)/p.length
  const terrace=flat||roof==='#fff2d2'||h>26
- for(let j=0;j<4;j++){
-  const n=(j+1)%4,a=top[j],b=top[n],d=bottom[j],e=bottom[n]
+ for(let j=0;j<p.length;j++){
+  const n=(j+1)%p.length,a=top[j],b=top[n],d=bottom[j],e=bottom[n]
   const dx=b[0]-a[0],dy=b[1]-a[1]
-  if((dx*(cy-a[1])-dy*(cx-a[0]))*(dx*(d[1]-a[1])-dy*(d[0]-a[0]))>0)continue
+  if(dx*(d[1]-a[1])-dy*(d[0]-a[0])>0)continue
   const wall=[a,b,e,d]
   poly(wall,tone)
   if(!flat)facePanel(a,b,e,d,h,dist(p[j],p[n]),terrace?2:h>13?1:0)
   poly(wall,(a[0]+b[0])/2>cx?'#29374652':'#9a5c3110')
   if(h>6&&dist(a,b)>13)stroke([a,b],'#542b245c',1.8)
  }
- if(terrace){
-  poly(top,flat?roof:'#e2d5bf')
-  if(h>4)stroke([...top,top[0]],'#fff9e8',1.3)
-  if(!flat&&dist(top[0],top[2])>26){
+ if(terrace||p.length!==4){
+  poly(top,flat?roof:terrace?'#c3bcad':roof)
+  if(!flat){
+   const light=g.createLinearGradient(cx-12,cy-12,cx+10,cy+20)
+   light.addColorStop(0,'#f5e6c63d');light.addColorStop(1,'#322c2842')
+   poly(top,light)
+  }
+  if(h>4)stroke([...top,top[0]],'#fff2d5a8',.84)
+  if(!flat&&p.length===4&&dist(top[0],top[2])>26){
    const inset=top.map(([x,y])=>[cx+(x-cx)*.85,cy+(y-cy)*.85])
    stroke([inset[3],inset[0],inset[1]],'#6d5a494d',1.4)
    const center=[(p[0][0]+p[2][0])/2,(p[0][1]+p[2][1])/2]
@@ -317,11 +338,11 @@ function special(o){
 }
 const seaDots=Array.from({length:2800},()=>[rnd()*2200-1300,rnd()*2400-1450,rnd()*7+1])
 const boats=[[-331,-115],[-183,-268],[-160,-535],[12,-608],[300,-845],[520,-1010],[-420,295]]
-const roadBounds=region.roads.map(([w,p])=>{
+const roadBounds=region.roads.map(([w,p,lanes,surface,oneway])=>{
  let x=0,y=0,r=0
  for(const pt of p){x+=pt[0]/p.length;y+=pt[1]/p.length}
  for(const pt of p)r=Math.max(r,dist(pt,[x,y]))
- return {w,p,x,y,r:r+w+3}
+ return {w,p,x,y,r:r+w+3,lanes,surface,oneway}
 })
 // Reject distant objects against the side planes before allocating a projection.
 function inView(x,y,r){
@@ -329,15 +350,96 @@ function inView(x,y,r){
  const depth=x*s-y*c
  return depth+r> -F/k && Math.abs(x*c+y*s)<r+(W*.53+12)*(1/k+(depth+r)*sinT/F)
 }
+// A local procedural ground texture, sampled in world space to avoid sliding
+// under the vehicle. It is illustrative and contains no satellite photographs.
+function groundTexture(){
+ const tile=document.createElement('canvas')
+ tile.width=tile.height=1792
+ const pen=tile.getContext('2d')
+ pen.fillStyle='#b5ae8d';pen.fillRect(0,0,1792,1792)
+ for(const level of [24,64,190,640,1792]){
+  const a=document.createElement('canvas');a.width=a.height=level
+  const t=a.getContext('2d'),pixels=t.createImageData(level,level)
+  for(let i=0;i<pixels.data.length;i+=4){
+    const tone=rnd()*125,grass=rnd()*30
+    pixels.data[i]=86+tone*.79-grass
+    pixels.data[i+1]=95+tone*.86
+    pixels.data[i+2]=62+tone*.73-grass*.5
+    pixels.data[i+3]=255
+  }
+  t.putImageData(pixels,0,0)
+  pen.globalAlpha=level===24?.68:level>250?.20:.36
+  pen.drawImage(a,0,0,1792,1792)
+ }
+ return tile
+}
+const terrain=groundTexture()
+function ground(){
+ const u=cam.x*c+cam.y*s,v=cam.y*c-cam.x*s
+ const span=4200,unit=terrain.width/span
+ for(let i=0;i<H;i+=3){
+   const q=Y-i-1.5,depth=q*F/(k*(cosT*F-q*sinT))
+   const scale=k*F/(F+depth*k*sinT)
+   if(scale<.1)continue
+   const width=W/scale,step=3*k/(scale*scale*cosT)
+   g.drawImage(terrain,(u+1750-X/scale)*unit,(v+2330-depth-step/2)*unit,width*unit,step*unit,0,i,W,3.08)
+ }
+}
+function roadSurface(){
+ const segments=[]
+ for(const {w,p,x,y,r,lanes,surface,oneway} of roadBounds){
+  if(!inView(x,y,r))continue
+  const color=surface==='dirt'||surface==='unpaved'?'#ac9476':surface==='paving_stones'?'#b5aca0':w<3?'#c6b99e':w<5?'#93928c':w<7?'#7e807c':'#595f60'
+  for(let i=1;i<p.length;i++){
+    const a=p[i-1],b=p[i]
+    const u=project(a),v=project(b)
+    if(Math.max(u[0],v[0])< -45||Math.min(u[0],v[0])>W+45||Math.max(u[1],v[1])< -10||Math.min(u[1],v[1])>H)continue
+    const len=dist(a,b)
+    if(len<.3)continue
+    const nx=(b[1]-a[1])/len,ny=(a[0]-b[0])/len
+    const shift=(pt,z)=>project([pt[0]+nx*z,pt[1]+ny*z])
+    const strip=(z)=>[shift(a,-z),shift(a,z),shift(b,z),shift(b,-z)]
+    const scale=(u[2]+v[2])*.5
+    segments.push({u,v,w,lanes,oneway,scale,color,strip})
+    if(w>=4){
+     poly(strip(w/2+1.55),'#706c63')
+     stroke([u,v],'#b4ad9e',(w+2.5)*scale*.88)
+    }
+  }
+ }
+ for(const {u,v,w,lanes,oneway,scale,color,strip} of segments){
+   const q=strip(w/2)
+   stroke([u,v],color,w*scale*.8)
+   poly(q,color)
+   if(w<7||w*scale<4)continue
+   const [a,b,c,d]=strip(w/2-.36)
+   stroke([a,d],'#eee5cdba',Math.max(.45,.19*scale))
+   stroke([b,c],'#eee5cdba',Math.max(.45,.19*scale))
+   if(lanes>1){
+     g.setLineDash([3*scale,4.5*scale])
+     stroke([u,v],oneway?'#ece9dbaa':'#f6eac6b0',Math.max(.6,.25*scale))
+     g.setLineDash([])
+   }
+ }
+}
+function lamp(o){
+ const a=project(o.xy),b=project(o.xy,o.h)
+ if(a[2]<.85)return
+ stroke([a,b],'#3b4544',Math.max(.7,a[2]*.24))
+ stroke([b,[b[0]+2*a[2],b[1]-.4*a[2]]],'#c8c5af',Math.max(1,.35*a[2]))
+ if(o.signal){g.fillStyle='#202622';g.fillRect(b[0]-2,b[1],4,8)}
+}
+
 function draw(){
  X=W*.48;Y=H*.465;F=H*.82;k=Math.min(W/480,H/790)*cam.zoom;tilt=cam.three?.878:0;cosT=Math.cos(tilt);sinT=Math.sin(tilt);s=Math.sin(cam.angle);c=Math.cos(cam.angle)
  let grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#629e7d');grad.addColorStop(.37,'#adbc87');grad.addColorStop(1,'#dfcc9e');g.fillStyle=grad;g.fillRect(0,0,W,H)
+ ground()
  let projected=a=>a.map(p=>project(p))
  const ocean=projected(water)
- grad=g.createLinearGradient(0,0,W*.4,H);grad.addColorStop(0,'#1c8297');grad.addColorStop(.56,'#0faaa8');grad.addColorStop(1,'#59d5c2')
+ grad=g.createLinearGradient(0,0,W*.4,H);grad.addColorStop(0,'#1c5363');grad.addColorStop(.56,'#237e83');grad.addColorStop(1,'#4caca7')
  poly(ocean,grad);g.save();g.clip()
  let shoreLine=projected(shore)
- for(let i=9;i>0;i--)stroke(shoreLine,'#80f9dc20',i*13*k)
+ for(let i=9;i>0;i--)stroke(shoreLine,'#88d6b415',i*13*k)
  for(const [x,y,w] of seaDots){
   if(!inView(x,y,10))continue
   const a=project([x,y]);if(a[0]<0||a[0]>W||a[1]<0||a[1]>H)continue
@@ -349,53 +451,39 @@ function draw(){
  }
  g.restore();g.lineJoin='round';g.lineCap='round'
  for(const [kind,p] of region.zones){let a=projected(p)
-  if(kind===0)stroke(a,'#48aaa3',10*k);else poly(a,['','#f3cf92','#46b3b6','#e2c998','#8dbb62'][kind])
+  if(kind===0)stroke(a,'#48aaa3',10*k);else poly(a,['','#d7bc8fd9','#4b827d','#bdb39bbb','#6b924fa1','#385937b5','#355e4ab0'][kind])
  }
- stroke(shoreLine,'#efffdce0',4*k);stroke(shoreLine,'#fff',1.2*k)
- const roadPaths=[]
- for(const {w,p,x,y,r} of roadBounds){
-  if(!inView(x,y,r))continue
-  let a=projected(p)
-  if(a.every(q=>q[0]<-30)||a.every(q=>q[0]>W+30)||a.every(q=>q[1]<0)||a.every(q=>q[1]>H))continue
-  roadPaths.push([w,a])
- }
- for(const casing of [true,false])for(const [w,a] of roadPaths){
-  for(let i=1;i<a.length;i++){
-  let u=a[i-1],v=a[i],width=(u[2]+v[2])*.5*w
-  if(Math.max(u[0],v[0])< -width||Math.min(u[0],v[0])>W+width||Math.max(u[1],v[1])< -width||Math.min(u[1],v[1])>H+width)continue
-  if(casing){if(w>3)stroke([u,v],'#efe2c3',width*1.3+2);continue}
-  stroke([u,v],w>=11?'#8c918b':w>=4?'#bab8a6':'#e8dcc0',width*1.08)
-  if(w>=11){g.setLineDash([5*k,5*k]);stroke([u,v],'#fff9d1',Math.max(.6,width*.053));g.setLineDash([])}
-  }
- }
+ stroke(shoreLine,'#d3e2c8a0',3*k);stroke(shoreLine,'#fff',1.2*k)
+ roadSurface()
  if(touring||filter==='Traffic'){
  let seg=(a,b)=>projected([at(a),...route.filter((_,i)=>lengths[i]>a&&lengths[i]<b),at(b)])
- stroke(seg(0,total),'#fff9eb',13);stroke(seg(0,total),'#009c94',9)
- stroke(seg(810,trafficStart),'#ffbb36',9);stroke(seg(trafficStart,trafficEnd),'#f65240',9)
- if(touring&&metres>0)stroke(seg(0,metres),'#667b80',7)
+ stroke(seg(0,total),'#fbf7e8',9);stroke(seg(0,total),'#008c88',6)
+ stroke(seg(810,trafficStart),'#ffbb36',6);stroke(seg(trafficStart,trafficEnd),'#f65240',6)
+ if(touring&&metres>0)stroke(seg(0,metres),'#566b76',6)
  }
  let visible=[]
  for(let o of objects){
   if(!inView(o.xy[0],o.xy[1],o.tree!=null?o.h:85))continue
   const a=project(o.xy),r=o.h*a[2]
   if(a[0]<-130||a[0]>W+130||a[1]<-65||a[1]>H+r+55||a[3]<-F/k)continue
-  if(o.tree!=null&&(r<5||a[1]<-5||a[1]>H-110+r))continue
+  if(o.tree!=null&&(r<4||a[1]<-5||a[1]>H-110+r))continue
   o.pos=a;visible.push(o)
-  if(o.p){
+  if(o.p&&cam.three){
    const shade=projected(o.p.map(([x,y])=>[x+o.h*.53,y+o.h*.31]))
    const base=projected(o.p)
-   poly(shade,'#24393646')
-   for(let i=0;i<4;i++){
-    const j=(i+1)%4
+   poly(shade,'#14212858')
+   for(let i=0;i<base.length;i++){
+    const j=(i+1)%base.length
     poly([shade[i],base[i],base[j],shade[j]],'#223e371d')
    }
   }
-  else oval(a[0]+r*.19,a[1]+r*.08,r*.43,r*.17,'#112f203d')
+  else oval(a[0]+r*.19,a[1]+r*.08,r*.43,r*.17,'#11261960')
  }
  visible.sort((a,b)=>b.pos[3]-a.pos[3])
  for(const o of visible){
  let [x,y,z]=o.pos,r=o.h*z
- if(o.tree!=null)g.drawImage(sprites[o.tree],x-r*.47,y-r*(cam.three?1:.65),r*.94,r*1.12)
+ if(o.tree!=null)g.drawImage(sprites[o.tree],x-r*.56,y-r*(cam.three?1:.65),r*1.12,r*1.14)
+ else if(o.lamp)lamp(o)
  else if(o.landmark)special(o)
  else if(o.car)block(...o.xy,5.8,2.8,2.3,o.angle,0,'#434b50',o.tone,true)
  else house(o.p,o.h,o.tone,o.roof)
