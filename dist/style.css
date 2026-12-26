@@ -122,3 +122,23 @@ button>*{pointer-events:none}
 .event-pin:active i{filter:brightness(.85)}
 .event-meta .sample{margin-left:auto}
 @media(max-width:365px){.event-pin{gap:5px;padding:7px}.event-pin i{width:31px;height:31px}.event-pin b{font-size:13px}.event-pin small{font-size:10.5px}}
+#head,#tourHead{background:linear-gradient(118deg,#006852,#098851 75%,#159454)}
+#head{padding-bottom:5px}
+#chips{position:absolute;top:calc(100% + 10px);width:100%;padding:2px 12px 7px}
+#chips button{background:#fffdf7;color:#174d3a;box-shadow:0 2px 6px #002d2633;border:0}
+#chips .selected{background:#087650;color:white}
+.logo{animation:sway 3s ease-in-out infinite alternate;transform-origin:50% 90%}
+@keyframes sway{from{transform:rotate(-6deg)}to{transform:rotate(8deg)}}
+#gps:after{position:absolute;content:"";inset:-2px;border:3px solid #188aff;border-radius:50%;animation:ripple 1.9s ease-out infinite}
+@keyframes ripple{from{transform:scale(.9);opacity:.95}to{transform:scale(2.9);opacity:0}}
+.fold{font:bold clamp(18px,5.6vw,25px) Georgia;letter-spacing:-.04em;min-height:39px;gap:5px}
+.fold svg{background:#dcefe3;border-radius:50%;width:26px;height:26px;padding:4px;transition:transform .24s}
+.compact .fold svg{transform:rotate(180deg)}
+#sheet .scroll{max-height:155px;transition:max-height .28s,margin .28s}
+#sheet.compact .scroll{max-height:0;overflow:hidden;margin-block:0;padding:0;visibility:hidden}
+#sheet.compact .disclaimer{display:none}
+#sheet .line b:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+#tourHead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modal .buttons .primary{padding:0 9px;font-size:14px;min-width:125px}
+#modal .buttons .primary:first-child:not(:only-child){background:#dcefe3;color:#135338}
+@media(max-width:365px){.fold{font-size:17px}.fold svg{width:22px;height:22px}#sheet{padding-inline:12px}}

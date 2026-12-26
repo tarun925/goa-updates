@@ -70,7 +70,12 @@ const guidance = (() => {
       speechSynthesis.speak(msg)
     } else notice('Audio unavailable. Visual alerts are on.')
   }
-  return {unlock,stop,speak,ring}
+  function arrival(name,start=false){
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return
+    const msg=new SpeechSynthesisUtterance((start?'Heading to ':'End of route near ')+name)
+    msg.lang='en-IN';msg.rate=1.09;speechSynthesis.speak(msg)
+  }
+  return {unlock,stop,speak,ring,arrival}
 })()
 
 const alertsById={
@@ -106,8 +111,8 @@ function updateBanner(){
   const queued=metres>=trafficStart && metres<trafficEnd
   // Avoid very short gaps and pop-ups between two successive warnings.
   const justPassed=alerts.find(o=>o.id!==6&&metres>o.m&&metres-o.m<=6)
-  const active=queued?places[6]:next||justPassed
-  const id=active?.id??(metres>=1490&&metres<=1720?1:metres>crossing?2:-1)
+  const active=destination&&metres>=total?null:queued?places[6]:next||justPassed
+  const id=destination&&metres>=total?destination.id:active?.id??(destination?-1:metres>=1490&&metres<=1720?1:metres>crossing?2:-1)
   const place=places[id]
   if(!place){
     if(shownKey && !banner.classList.contains('leaving')){
@@ -121,12 +126,13 @@ function updateBanner(){
   const arrived=metres>=total
   const key=String(id)+(queued?'queue':arrived?'arrival':'')
   const d=active?Math.max(0,Math.ceil((queued?trafficEnd:active.m)-metres)):0
-  const [clip,title,caption]=active?alertsById[id]:['',arrived?'Arrived at Santa Inez':place.name,arrived?'Explore the church':'Tap to explore']
+  const [clip,title,caption]=arrived&&destination?['','Route complete',destination.name]:active?alertsById[id]:['',arrived?'Arrived at Santa Inez':place.name,arrived?'Explore the church':'Tap to explore']
   if(shownKey!==key){
     shownKey=key
     currentId=id
     banner.hidden=false
     banner.className=active?'warning':'sight'
+    if(arrived&&destination&&voice&&playing)guidance.arrival(destination.name)
     const heading=queued?'Slow traffic':title
     banner.innerHTML='<i>'+ico(place.icon)+'</i><span><b>'+heading+'</b><small>'+caption+'</small></span>'+
       (active?'<strong><em></em><small>'+(queued?'remaining':'ahead')+'</small></strong><u></u>':ico('ChevronRight'))

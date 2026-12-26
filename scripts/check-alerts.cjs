@@ -18,7 +18,7 @@ const map=read('map'),app=read('app')
 const run=vm.runInNewContext(map.slice(0,map.indexOf('let W,H,X'))+
   '\nconst kala=[], church=[];\n'+app.slice(app.indexOf('const places=[]'),app.indexOf('let filter='))+
   '\nlet touring=true,rate=1,metres=0,currentId=-1,spoken="",playing=true,voice=true;\n'+
-  app.slice(app.indexOf('const alerts='),app.indexOf('function follow'))+
+  app.slice(app.indexOf('let alerts='),app.indexOf('function follow'))+
   '\n'+read('alerts')+
   '\nguidance.speak=record; (m,on=true,play=true)=>{metres=m;voice=on;playing=play;updateBanner();return currentId}',scene)
 assert.equal(run(0,false),15)
@@ -43,7 +43,7 @@ for(const rate of [1,1.5,2]){
     '\nconst kala=[],church=[];\n'+app.slice(app.indexOf('const places=[]'),app.indexOf('let filter='))+
     '\nlet metres=0,touring=true,playing=false,voice=true,now=0;\n'+
     app.slice(app.indexOf('let lastTime'),app.indexOf('let rate='))+
-    app.slice(app.indexOf('const alerts='),app.indexOf('function follow'))+
+    app.slice(app.indexOf('let alerts='),app.indexOf('function follow'))+
     app.slice(app.indexOf('function advance('),app.indexOf('function enterRide('))+
     map.slice(map.indexOf('const activities='),map.indexOf('objects.push(...activities'))+
     '\n'+read('alerts')+`

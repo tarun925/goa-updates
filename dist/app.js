@@ -4,7 +4,7 @@ const ico=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cu
 document.querySelectorAll('[data-icon],.logo').forEach(el=>el.innerHTML=ico(el.dataset.icon||'TreePalm'))
 glyphs.Headphones='<path d="M3 15v-3a9 9 0 1 1 18 0v3M3 15a2 2 0 0 1 2-2h2v8H5a2 2 0 0 1-2-2zM21 15a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2z"/>'
 glyphs.Stall='<path d="M4 12v9h16v-9M2 9l3-6h14l3 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0M9 21v-6h6v6M7 9l2-6m3 6V3m5 6-2-6"/>'
-const categories={Explore:'Compass',Precautions:'TriangleAlert',Traffic:'Car',Attractions:'Camera',Services:'Hospital'}
+const categories={Explore:'Compass',Precautions:'TriangleAlert',Traffic:'Car',Attractions:'Camera',Services:'Hospital',Events:'Headphones',Public:'Trees'}
 const places=[]
 function add(name,p,icon,cat,text,photo='',m=null){
  const id=places.length, simulated=m!==null
@@ -29,6 +29,18 @@ add('Unity Pharmacy',xy(73.811522,15.484881),'Pill','Services','A mapped pharmac
 add('Slow down',at(200),'TriangleAlert','Precautions','The ride slows for a raised section of road beyond Miramar Circle.','',200)
 const localities=[['Miramar',at(0)],['Campal',at(1450)],['Santa Inez',at(total)]]
 let filter='Explore',touring=false,metres=0,playing=false,voice=true,focusId=-1,visitor=at(0),live=false,watch=null
+for(const [name,kind,p] of points){
+ if(/Reis Magos|Inspectorate|Miramar|Jogger|Kala Academy|Unity medical|Trinity Health|Campal Clinic/i.test(name)||/[<>"]/.test(name))continue
+ const service=['pharmacy','hospital','clinic','police'].includes(kind)
+ add(name,p,service?'Hospital':'Trees',service?'Services':'Public','Mapped '+kind.replace('_',' ')+'. Opening hours and availability are unconfirmed.')
+ places.at(-1).kind=kind
+}
+for(const item of activities){
+ add(item.name,item.xy,item.kind==='stage'?'Headphones':'Stall','Events','Sample event · '+item.hours+'. '+item.description+' Fictional listing.')
+ Object.assign(places.at(-1),{color:'#763d98',kind:'Sample event'})
+}
+let collapsed=false,browsing=false,refreshTimer
+const origin=()=>browsing?[cam.x,cam.y]:visitor
 const sheet=$('#sheet'),modal=$('#modal'),gps=$('#gps'),banner=$('#alert')
 const fmt=d=>d<995?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 const action=(key,label,icon,cls='')=>'<button data-action="'+key+'" class="'+cls+'" aria-label="'+label+'">'+ico(icon)+'</button>'
@@ -36,7 +48,7 @@ const options=(key,label,icon,sub='')=>'<button class="option" data-action="'+ke
 const thumb=o=>o.photo?'<span class="photo" style="--pos:'+o.photo+'"></span>':'<span class="placard" style="--color:'+o.color+'">'+ico(o.icon)+'</span>'
 const matches=o=>filter==='Explore'||o.cat===filter
 const near=p=>localities.slice().sort((a,b)=>dist(p,a[1])-dist(p,b[1]))[0][0]
-const ordered=()=>places.filter(matches).sort((a,b)=>dist(a.p,visitor)-dist(b.p,visitor))
+const ordered=()=>places.filter(matches).sort((a,b)=>dist(a.p,origin())-dist(b.p,origin()))
 const chips=$('#chips')
 chips.innerHTML=Object.entries(categories).map(([name,icon])=>'<button data-action="filter-'+name+'">'+ico(icon)+name+'</button>').join('')
 $('#pins').innerHTML=places.map(o=>'<button class="pin" aria-label="'+o.name+(o.simulated?' (simulated)':'')+'" data-action="place-'+o.id+'" style="--color:'+o.color+'"><b>'+ico(o.icon)+'</b><span hidden class="tag">'+o.name+'</span></button>').join('')+'<span class="maplabel">Mandovi<br>Estuary</span>'
@@ -46,7 +58,7 @@ const eventPin=$('#event-pin')
 let featured=null
 function showActivity(riderY){
  const warning=alertsById[currentId] && !banner.classList.contains('leaving')
- const item=touring && !warning ? activityAt(metres) : null
+ const item=touring && !warning ? (destination?activities.find(o=>dist(at(metres),o.xy)<105):activityAt(metres)) : null
  if(!item){eventPin.hidden=true;featured=null;return}
  if(featured!==item){
   featured=item
@@ -84,15 +96,15 @@ function markers(){
  const b=project(at(metres+10)),a=project(at(metres-10))
  gps.firstChild.style.transform='rotate('+(Math.atan2(b[1]-a[1],b[0]-a[0])+.785)+'rad)'
  }
- const taken=[[gx,gy]],priority=touring?currentId:focusId
+ const taken=[[gx,gy]],priority=touring?(currentId>=0?currentId:destination?.id):focusId
  for(const o of [...places].sort((a,b)=>(b.id===priority)-(a.id===priority))){
  const pin=pins[o.id],main=o.id===priority
  const pos=o.id===6&&touring&&metres>=trafficStart&&metres<trafficEnd?at(trafficEnd):o.p
  let [x,y]=project(pos)
  if(o.id===1||o.id===2)y=project(o.p,cam.three?(o.id===1?31:49):0)[1]-6
  else if(main)y-=22
- pin.hidden=(touring&&o.simulated&&!main&&metres>o.m)||(!touring&&!matches(o))||x<18||x>W-17||y<45||y>H+42||(!main&&taken.some(([a,b])=>Math.hypot(a-x,b-y+25)<49))
- if(!pin.hidden){move(pin,x-21,y-45);pin.lastChild.hidden=x<62||x>W-62||!main||(touring&&o.id!==1&&o.id!==2);taken.push([x,y-25])}
+ pin.hidden=(touring&&o.cat==='Events'&&o!==destination)||(touring&&o.simulated&&!main&&!alerts.some(a=>a.id===o.id&&metres<=a.m))||(!touring&&!matches(o))||x<18||x>W-17||y<45||y>H+42||(!main&&taken.some(([a,b])=>Math.hypot(a-x,b-y+25)<49))
+ if(!pin.hidden){move(pin,x-21,y-45);pin.lastChild.hidden=x<62||x>W-62||(!main&&!(browsing&&!touring&&dist(o.p,origin())<90))||(touring&&o.id!==1&&o.id!==2&&o!==destination);taken.push([x,y-25])}
  }
  const label=$('.maplabel'),[lx,ly]=project([-178,-311])
  label.hidden=lx<44||lx>W-54||taken.some(([x,y])=>Math.hypot(x-lx,y-ly)<65)
@@ -100,14 +112,16 @@ function markers(){
 }
 function layout(){document.documentElement.style.setProperty('--bottom',sheet.offsetHeight+'px')}
 function home(){
+ clearTimeout(refreshTimer)
+ sheet.classList.toggle('compact',collapsed)
  $('#head').hidden=$('#controls').hidden=false
  clearAlert();$('#tourHead').hidden=true
  gps.className='';gps.innerHTML=''
  $('#locality').textContent=near(visitor)+', Panaji'
  for(const el of chips.children){el.classList.toggle('selected',el.textContent===filter);el.setAttribute('aria-pressed',el.textContent===filter)}
  let cards=ordered()
- if(filter==='Explore')cards.sort((a,b)=>Number(!!b.photo)-Number(!!a.photo))
- sheet.innerHTML='<div class="line"><h2>'+(filter==='Explore'?'Around you':filter)+'</h2><button class="primary tourbutton" data-action="tour">'+ico('Play')+'Preview ride</button></div><div class="scroll">'+cards.map(o=>'<button class="place" data-action="place-'+o.id+'">'+thumb(o)+'<b>'+o.name+'</b><span class="meta">'+ico('MapPin')+fmt(dist(o.p,visitor))+'</span></button>').join('')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+(live?'Device location':'Panaji')+' · Simulated alerts &amp; events</button>'
+ if(!browsing&&filter==='Explore')cards.sort((a,b)=>Number(!!b.photo)-Number(!!a.photo))
+ sheet.innerHTML='<div class="line"><button data-action="fold" aria-expanded="'+!collapsed+'" aria-label="'+(collapsed?'Expand':'Minimize')+' nearby places" class="fold">'+ico('ChevronDown')+'<span>'+(filter==='Explore'?(browsing?'In this area':'Around you'):filter)+'</span></button><button class="primary tourbutton" data-action="tour">'+ico('Play')+'Preview ride</button></div><div class="scroll">'+cards.map(o=>'<button class="place" data-action="place-'+o.id+'">'+thumb(o)+'<b>'+o.name+'</b><span class="meta">'+ico('MapPin')+fmt(dist(o.p,visitor))+(o.kind?' · '+o.kind:'')+'</span></button>').join('')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+(live?'Device location':'Panaji')+' · Simulated alerts &amp; events</button>'
  layout();repaint()
 }
 function center(p,z=1){cam.x=p[0];cam.y=p[1];cam.zoom=z;repaint()}
@@ -119,7 +133,7 @@ function dialog(title,html){
 }
 function detail(id){
  const o=places[id]
- dialog(o.name,'<div class="small">'+ico(o.icon)+o.cat+' · '+fmt(dist(touring?at(metres):visitor,o.p))+' away '+(o.simulated?'<span class="sample">Simulated</span>':'')+'</div>'+(o.photo?thumb(o):'')+'<p>'+o.text+'</p><div class="small">'+(o.simulated?'Illustrative location · No live feed':'OpenStreetMap area · Approximate location'+(o.photo?' · Illustrative image':''))+'</div><div class="buttons"><button class="primary" data-action="'+(touring?'close':'show-'+id)+'">'+ico('MapPin')+(touring?'Back to ride':'Show on map')+'</button></div>')
+ dialog(o.name,'<div class="small">'+ico(o.icon)+o.cat+' · '+fmt(dist(touring?at(metres):visitor,o.p))+' away '+(o.simulated?'<span class="sample">Simulated</span>':'')+'</div>'+(o.photo?thumb(o):'')+'<p>'+o.text+'</p><div class="small">'+(o.simulated||o.cat==='Events'?'Illustrative location · No live feed':'OpenStreetMap area · Approximate location'+(o.photo?' · Illustrative image':''))+'</div><div class="buttons"><button class="primary" data-action="'+(touring?'close':'show-'+id)+'">'+ico('MapPin')+(touring?'Back to ride':'Show on map')+'</button>'+(touring?'':'<button class="primary" data-action="directions-'+id+'">Get directions</button>')+'</div>')
 }
 let noteTimer
 function notice(text){
@@ -132,20 +146,20 @@ function stopGPS(){
 }
 function useGPS(){
  if(!navigator.geolocation)return notice('GPS unavailable. Choose an area.')
- stopGPS();home();notice('Looking for your position…')
+ stopGPS();browsing=false;home();notice('Looking for your position…')
  watch=navigator.geolocation.watchPosition(({coords})=>{
  const p=xy(coords.longitude,coords.latitude)
  if(!route.some((q,i)=>dist(q,p)<560)){stopGPS();home();return notice('Outside the Panaji pilot. Choose an area to explore.')}
  if(!live)notice('Using device location. Alerts remain simulated.')
- live=true;visitor=p;focusId=-1;center(p);home()
- },()=>{stopGPS();home();notice('Location unavailable. Choose an area instead.')},{enableHighAccuracy:true,timeout:12000,maximumAge:5000})
+ live=true;visitor=p;if(!browsing){focusId=-1;center(p);home()}else repaint()
+ },()=>{stopGPS();browsing=false;home();notice('Location unavailable. Choose an area instead.')},{enableHighAccuracy:true,timeout:12000,maximumAge:5000})
 }
 let lastTime,holdUntil=0,rideFrame,currentId=-1,saved,spoken=''
 let rate=1
-const alerts=places.filter(o=>o.simulated).sort((a,b)=>a.m-b.m)
+let alerts=places.filter(o=>o.simulated).sort((a,b)=>a.m-b.m)
 
 function follow(p){
- const academy=zone(metres,1580,1660,185,128)
+ const academy=destination?0:zone(metres,1580,1660,185,128)
  const arrival=ease((metres-total+140)/140)
  const ahead=at(metres+25)
  const x=p[0]+(ahead[0]-p[0])*.42-25*academy+14*arrival
@@ -176,7 +190,7 @@ function rideTo(m,opening=false){
  if($('#remain').textContent!==remain)$('#remain').textContent=remain
  if($('#area').textContent!==area)$('#area').textContent=area
  if(!opening)updateBanner()
- if(metres>=total)pause()
+ if(metres>=total){playing=false;cancelAnimationFrame(rideFrame)}
  playIcon()
 }
 function advance(t){
@@ -198,14 +212,14 @@ function play(){
  lastTime=performance.now()
  // The first raised road is already 200 m away at the start. Keep
  // the rider stationary for its cue so no warning distance is lost.
- if(metres===0 && banner.hidden && guidance.ring())holdUntil=lastTime+1000
+ if(metres===0 && alerts[0]?.m<=200 && banner.hidden && guidance.ring())holdUntil=lastTime+1000
  else updateBanner()
  playIcon()
  rideFrame=requestAnimationFrame(advance)
 }
 function enterRide(auto){
- saved={...cam};touring=true;spoken='';voice=true
- if(live){stopGPS();visitor=at(0);saved.x=visitor[0];saved.y=visitor[1]}
+ clearTimeout(refreshTimer);sheet.classList.remove("compact");saved={...cam};touring=true;spoken='';voice=true
+ if(live)stopGPS()
  $('#head').hidden=$('#controls').hidden=true
  $('#tourHead').hidden=false
  $('#tourHead').innerHTML=ico('Route')+'<span>Miramar → Santa Inez<small id="area"></small></span>'+action('exit','Exit ride','X','circle')
@@ -213,14 +227,19 @@ function enterRide(auto){
  sheet.innerHTML='<div class="line"><b>Miramar</b><b>Santa Inez</b></div><input id="range" type="range" min="0" max="'+total+'" step="any" aria-label="Distance along ride in metres"><div class="bar">'+action('reset','Restart','RotateCcw')+action('play','Play','Play','play')+'<span id="remaining"><b id="remain"></b><small>Swipe map to travel</small></span><button class="rate" aria-label="Change playback speed" data-action="rate">'+rate+'×</button>'+action('voice','Voice alerts',voice?'Volume2':'VolumeX','audio')+'</div><button class="disclaimer" data-action="info">'+ico('Info')+'Simulated alerts &amp; events</button>'
  $('.audio').setAttribute('aria-pressed',voice)
  $('#range').oninput=e=>{pause();spoken='';rideTo(+e.target.value)}
+ if(destination){
+  $('#tourHead span').firstChild.textContent=destination.name
+  sheet.querySelector('.line').firstChild.textContent=near(visitor)
+  sheet.querySelector('.line').lastChild.textContent=destination.name
+ }
  layout();rideTo(0,auto);if(auto)play()
 }
 function choose(n){
- stopGPS();visitor=localities[n][1];focusId=-1;filter='Explore';chips.scrollLeft=0
+ stopGPS();browsing=false;visitor=localities[n][1];focusId=-1;filter='Explore';chips.scrollLeft=0
  center(visitor);home()
 }
 function search(q=''){
- const results=orderedAll().filter(o=>(o.name+' '+near(o.p)+' '+o.cat).toLowerCase().includes(q.trim().toLowerCase()))
+ const results=orderedAll().filter(o=>(o.name+' '+(o.kind||'')+' '+near(o.p)+' '+o.cat).toLowerCase().includes(q.trim().toLowerCase()))
  $('#results').innerHTML=results.map(o=>options('place-'+o.id,o.name,o.icon,near(o.p)+' · '+fmt(dist(visitor,o.p))+(o.simulated?' · Simulation':''))).join('')||'<p>No matches in this pilot. Try Miramar or Campal.</p>'
 }
 function orderedAll(){return places.slice().sort((a,b)=>dist(a.p,visitor)-dist(b.p,visitor))}
@@ -229,6 +248,7 @@ document.addEventListener('click',e=>{
  if(!b){if(e.target===modal&&e.clientY<modal.getBoundingClientRect().top)modal.close();return}
  const [key,arg]=b.dataset.action.split('-')
  switch(key){
+ case 'directions':return review(+arg)
  case 'place':return detail(+arg)
  case 'event':return activityDetail()
  case 'alert':if(currentId>=0)detail(currentId);return
@@ -239,19 +259,21 @@ document.addEventListener('click',e=>{
  }
  modal.close()
  switch(key){
+ case 'fold':collapsed=!collapsed;home();break
+ case 'start':beginTrip();break
  case 'local':choose(+arg);break
  case 'gps':useGPS();break
- case 'show':filter='Explore';chips.scrollLeft=0;focusId=+arg;center(places[focusId].p,[1,2].includes(focusId)?3.1:1.85);home();break
+ case 'show':collapsed=true;browsing=true;filter='Explore';chips.scrollLeft=0;focusId=+arg;center(places[focusId].p,[1,2].includes(focusId)?3.1:1.85);home();break
  case 'view':cam.three=arg==='3D';cam.angle=cam.three?.23:0;repaint();break
  case 'filter':
- filter=arg;focusId=-1;home()
+ filter=arg;focusId=-1;collapsed=false;browsing=false;home()
  if(filter==='Explore')center(visitor)
  else {const o=ordered()[0];focusId=o.id;center(o.p,filter==='Traffic'?.76:1)}
  chips.querySelector('.selected').scrollIntoView({block:'nearest',inline:'nearest'});break
  case 'plus':case 'minus':cam.zoom=clamp(cam.zoom*(key==='plus'?1.3:1/1.3),.55,3.5);repaint();break
  case 'resume':play();break
  case 'tour':enterRide(true);break
- case 'exit':pause();touring=false;cam=saved;home();break
+ case 'exit':pause();touring=false;restoreTrip();cam=saved;home();break
  case 'play':playing?pause():play();break
  case 'reset':pause();spoken='';clearAlert();rideTo(0,true);break
  case 'rate':
@@ -261,7 +283,7 @@ document.addEventListener('click',e=>{
  voice=!voice;b.innerHTML=ico(voice?'Volume2':'VolumeX');b.setAttribute('aria-pressed',voice)
  if(voice){
   guidance.unlock()
-  const item=places[currentId]
+  const item=alerts.find(o=>o.id===currentId)
   if(item?.simulated && item.m>metres){
     spoken=currentId;guidance.speak(alertsById[currentId][0])
   }else guidance.speak('enabled')
@@ -284,8 +306,9 @@ canvas.onpointermove=e=>{
  if(touring){rideTo(metres-dy*2.8);return}
  if(delta)cam.zoom=clamp(cam.zoom*gap()/delta,.55,3.5)
  else {
- cam.x=clamp(cam.x+(-dx*c+dy*s/cosT)/k,-285,1530)
- cam.y=clamp(cam.y+(-dx*s-dy*c/cosT)/k,-1390,580)
+ cam.x=clamp(cam.x+(-dx*c+dy*s/cosT)/k,-380,1620)
+ cam.y=clamp(cam.y+(-dx*s-dy*c/cosT)/k,-1480,580)
+ browsing=true;focusId=-1;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!touring)home()},140)
  }
  repaint()
 }
@@ -298,3 +321,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('resize',()=>{size();layout();repaint()})
 size();home()
 window.goaMapReady()
+new ResizeObserver(layout).observe(sheet)

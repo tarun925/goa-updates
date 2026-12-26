@@ -54,3 +54,11 @@ for scene in 0 1 2 3; do
 done
 sh scripts/encode-intro.sh "$frames"
 ```
+
+## Destination previews
+
+The chevron collapses the nearby cards. Panning orders cards by distance from the map centre while distances and directions still use the visitor pin. Use Location options to opt into foreground device GPS. Start takes a snapshot and stops the watch before animating the route.
+
+The derived OpenStreetMap road network and named places in dist/streets.js are also distributed under ODbL 1.0. Regenerate with python3 scripts/streets.py using the same /tmp/goa.xml extract. The planner respects encoded one-way edges and filters common access restrictions. It does not model turn restrictions, closures, entrance access or live traffic. Start and end connectors are approximate straight-line gaps. All trips are illustrative. Device speech handles destination announcements where available.
+
+Run node scripts/check-directions.cjs to check the three preset origins.

@@ -4,7 +4,8 @@ const xy=(lon,lat)=>[(lon-73.809)*107250,(15.4833-lat)*110650],canvas=document.q
 // Stay on the through road past Kala Academy.
 const trace=[[8884,82517],[8908,82761],[8914,83183],[8886,83242],[8877,83296],[8882,83350],[8901,83401],[8932,83445],[8975,83481],[9025,83506],[9080,83517],[9119,83518],[9159,83511],[9196,83498],[9230,83478],[9451,83711],[10018,84369],[10484,84892],[11596,86139],[11647,86196],[11669,86220],[11690,86243],[12177,86771],[12930,87617],[13124,87836],[14473,89391],[14507,89430],[14594,89533],[15486,90506],[15545,90570],[15945,91007],[16888,92068],[17159,92373],[17264,92491],[17313,92546],[17334,92570],[17586,92854],[17852,93153],[17949,93295],[18074,93596],[18241,94013],[18284,94118],[18370,94093],[18494,94052],[18670,93993],[18964,93896],[19280,93800],[19559,93698],[19602,93682],[19783,93632],[19838,93614],[20653,93371],[20534,92771],[20489,92564],[20425,92056],[20386,91758],[20347,91665],[20239,91473]].map(([a,b])=>xy(73.8+a/1e6,15.4+b/1e6))
 
-const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),clamp=(v,l,h)=>Math.max(l,Math.min(v,h)),lengths=[0]
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
+let lengths=[0],destination=null
 // Cut only a few metres from each sharp junction to keep the arrow on the road.
 function soften(points) {
  const result=[points[0]]
@@ -22,17 +23,17 @@ function soften(points) {
  result.push(points.at(-1))
  return result
 }
-const route=soften(trace)
+let route=soften(trace)
 for(let i=1;i<route.length;i++) lengths.push(lengths.at(-1)+dist(route[i-1],route[i]))
-const total=lengths.at(-1)
+let total=lengths.at(-1)
 function at(m){let i=1;m=clamp(m,0,total);while(lengths[i]<m&&i<route.length-1)i++;let a=route[i-1],b=route[i],q=(m-lengths[i-1])/(lengths[i]-lengths[i-1]);return a.map((v,k)=>v+(b[k]-v)*q)}
 // Playback metres per second on the compressed timeline. Interpolate smoothly
 // between road sections, braking before hazards and recovering after each one.
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 const zone=(m,start,end,approach,exit)=>ease((m-start+approach)/approach)*ease((end+exit-m)/exit)
 const crossing=total-128
-const trafficStart=960,trafficEnd=1170
-const limits=[
+let trafficStart=960,trafficEnd=1170
+let limits=[
  // entry, exit, braking distance, acceleration distance, playback speed
  [0,2,1,38,8],[73,116,38,42,9],
  [195,204,85,58,5.8],[400,409,92,60,5.8],
@@ -510,12 +511,12 @@ function draw(){
  if(touring||filter==='Traffic'){
  let seg=(a,b)=>projected([at(a),...route.filter((_,i)=>lengths[i]>a&&lengths[i]<b),at(b)])
  stroke(seg(0,total),'#fbf7e8',9);stroke(seg(0,total),'#008c88',6)
- stroke(seg(810,trafficStart),'#ffbb36',6);stroke(seg(trafficStart,trafficEnd),'#f65240',6)
+ if(Number.isFinite(trafficStart)){stroke(seg(Math.max(0,trafficStart-150),trafficStart),'#ffbb36',6);stroke(seg(trafficStart,trafficEnd),'#f65240',6)}
  if(touring&&metres>0)stroke(seg(0,metres),'#566b76',6)
  }
  let visible=[]
  for(let o of objects){
-  if(o.activity&&!touring)continue
+  if(o.activity&&!touring&&filter!=='Events'&&filter!=='Explore')continue
   if(!inView(o.xy[0],o.xy[1],o.tree!=null?o.h:85))continue
   const a=project(o.xy),r=o.h*a[2]
   if(a[0]<-130||a[0]>W+130||a[1]<-65||a[1]>H+r+55||a[3]<-F/k)continue
