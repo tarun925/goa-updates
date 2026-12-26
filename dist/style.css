@@ -28,3 +28,14 @@ button>*{pointer-events:none}
 #map .pin:active b{filter:brightness(1.25)}
 @media(max-height:610px){#controls{display:flex;right:8px;bottom:calc(var(--bottom) + 8px)}.zoom{display:flex}.zoom button+button{border:0}.credit{font-size:10px;margin-left:3px}.photo,.place .photo,.placard{height:40px}}
 .place{min-width:164px}.place b{font-size:13.5px}
+.bar .rate{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+#remaining,#alert b{font-variant-numeric:tabular-nums}
+#gps.moving:before{content:"";position:absolute;inset:4px;background:#158aff44;border-radius:50%;box-shadow:0 0 0 5px #2289ff26}
+#gps.moving svg{position:relative}
+.tag{top:-25px}
+@media(max-width:355px){.bar button{height:37px;width:37px}.bar .play{width:43px;height:43px}.bar small{font-size:10px}.bar .rate{font-size:12px}}
+@media(max-width:375px){
+ #alert{font-size:14px;gap:7px;padding:11px}
+ #alert small{font-size:12px}
+ #alert>svg:first-child{width:23px;height:23px}
+}

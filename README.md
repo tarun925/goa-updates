@@ -2,9 +2,9 @@
 
 Mobile tourist map prototype for the Panaji shoreline. No API keys, backend, build step or paid feed.
 
-## Demo
+## Ride preview
 
-Open in portrait. Tap **Preview ride** for the accelerated 2.45 km Miramar → Campal → Santa Inez journey. Pause and swipe up or down on the map or drag the distance slider to present at your own pace. Tap a warning or landmark for details. The location menu switches the visitor's position. Layers changes between a tilted perspective and an overhead plan.
+Open in portrait. Tap **Preview ride** for the accelerated 2.15 km Miramar → Campal → Santa Inez journey. The ride slows on approach to hazards, stays on the main road at Kala Academy and zooms in for the arrival at Santa Inez. Tap the speed control to cycle between 1×, 1.5× and 2×. Pause and swipe up or down on the map or drag the distance slider to present at your own pace. Tap a warning or landmark for details. The location menu switches the visitor's position. Layers changes between a tilted perspective and an overhead plan.
 
 ## Run or deploy
 
