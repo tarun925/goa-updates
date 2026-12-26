@@ -1,9 +1,71 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Goa Live · Miramar to Santa Inez</title><meta name="theme-color" content="#003e3c"><meta name="description" content="Explore Panaji’s coast in 3D and preview a simulated journey from Miramar Beach to Santa Inez.">
-<link rel="stylesheet" href="style.css"><link rel="preload" as="image" href="places.webp"></head>
-<body><main id="app">
+<title>Goa Live · Miramar to Santa Inez</title><meta name="theme-color" content="#ffffff"><meta name="description" content="Explore Panaji’s coast in 3D and preview a simulated journey from Miramar Beach to Santa Inez.">
+<link rel="stylesheet" href="style.css"><link rel="preload" as="image" href="intro.webp" fetchpriority="high"></head>
+<body>
+<section id="splash" aria-label="Welcome to Goa Live">
+  <div class="intro-page">
+    <svg class="palm-corner" viewBox="0 0 200 210" aria-hidden="true">
+      <defs>
+        <linearGradient id="frond" x1="0" y1=".1" x2="1" y2=".55">
+          <stop stop-color="#005d40"/><stop offset=".55" stop-color="#159663"/><stop offset="1" stop-color="#86c954"/>
+        </linearGradient>
+        <g id="leaf">
+          <path d="M0 0Q108 -45 198 43Q170 25 155 23L145 11L152 23L138 19L125 5L134 19L118 14L107 0L114 14L98 10L86 -5L94 10L76 8L68 -4L72 9L53 8L45 -4L49 8L26 4Z"/>
+          <path d="M0 0Q116 -12 198 43L164 33L155 26L158 33L138 29L129 18L133 29L115 27L106 16L110 27L89 24L80 12L84 24L64 22L53 10L58 22L38 16Z"/>
+          <path d="M0 0Q115 -14 197 42" stroke="#c2ec76" stroke-width="1.1" fill="none"/>
+        </g>
+      </defs>
+      <g fill="url(#frond)" transform="translate(-16 -15)">
+        <use href="#leaf" transform="rotate(-5) scale(1.08)"/>
+        <use href="#leaf" transform="rotate(14) scale(.91 1.12)"/>
+        <use href="#leaf" transform="rotate(36) scale(.84 1.11)"/>
+        <use href="#leaf" transform="rotate(63) scale(1.03 1.17)"/>
+      </g>
+    </svg>
+    <button id="skip-intro" type="button">Skip intro<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1 class="goa-wordmark" aria-label="Goa Live">
+      <span>Goa</span>
+      <svg viewBox="0 0 62 76" aria-hidden="true">
+        <circle fill="#ffbd4e" cx="45" cy="41" r="13"/>
+        <path d="M17 70Q35 47 31 22Q41 45 26 70" fill="#087750"/>
+        <path fill="#13905c" d="M31 24Q7 12 0 34L10 29L13 25L13 29Q22 23 31 26Q13 26 12 49L18 42L19 37L20 40L32 26Q46 29 50 36Q51 24 36 22L48 21L53 17L52 21L62 22Q52 8 34 19L40 11L40 8L42 10L49 1Q30 1 30 19Q24 0 7 8L16 11L21 11L19 13Z"/>
+        <path fill="none" d="M5 70Q13 66 22 69T43 69T58 70" stroke="#088150" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <span>Live</span>
+    </h1>
+    <div class="journey">
+      <div id="miniature">
+        <div id="still"></div>
+        <video id="flyby" muted playsinline disablepictureinpicture preload="none" aria-hidden="true"></video>
+      </div>
+      <svg class="birds" aria-hidden="true" viewBox="0 0 88 54">
+        <g fill="#126546">
+          <path d="M1 19Q11 15 20 23Q22 13 37 12Q24 15 21 30Q14 21 1 19"/>
+          <path d="M48 5Q56 2 62 10Q67 2 78 3Q68 6 62 15Q58 7 48 5"/>
+          <path d="M45 41Q51 39 56 44Q61 39 67 41Q60 42 56 48Q51 42 45 41"/>
+        </g>
+      </svg>
+    </div>
+    <div id="caption">
+      <h2>Palolem Beach</h2>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10C20 16 12 22 12 22S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span>Canacona</span></div>
+    </div>
+    <div class="intro-progress">
+      <div><span>Loading map</span><span id="percent">0%</span></div>
+      <div class="track" role="progressbar" aria-label="Intro progress" aria-valuenow="0"><div></div></div>
+    </div>
+    <svg class="shore" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#f2faec" d="M0 15Q85 -3 202 30T400 10V60H0"/>
+      <path fill="#dcf6ea" d="M0 11C134 85 300 3 400 29V60H0"/>
+      <path fill="#bae9d9" d="M0 42C123 13 224 89 400 15V60H0"/>
+      <path fill="none" stroke="#6acaa5" d="M0 27 Q82 52 205 28T400 32"/>
+    </svg>
+  </div>
+</section>
+<script src="intro.js"></script>
+<main id="app" inert>
 <div id="map"><canvas id="world" aria-label="Illustrative 3D map of Goa’s Panaji coast"></canvas><div id="pins"></div><div id="gps"></div></div>
 <header id="head">
 <div class="line"><h1><span class="logo"></span>Goa Live</h1><button class="circle" data-action="search" aria-label="Search places" data-icon="Search"></button></div>
@@ -15,7 +77,6 @@
 <div id="base"><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <section id="sheet"></section></div>
 <dialog id="modal"><div id="inside"></div></dialog>
-<div id="splash"><h1><span class="logo"></span>Goa Live</h1><div class="loading"></div></div>
 </main>
 <script src="icons.js"></script><script src="region.js"></script><script src="map.js"></script><script src="alerts.js"></script><script src="app.js"></script>
 </body></html>

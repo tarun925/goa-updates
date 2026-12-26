@@ -38,3 +38,17 @@ curl -fsSL "$(grep '^India,123303002,' /tmp/links.csv | head -1 | cut -d, -f3)" 
 python3 scripts/heights.py
 python3 scripts/prepare.py
 ```
+
+## Opening film
+
+The opening sequence is an eight-second, silent camera tour in four two-second clips of four original Blender miniatures. The beach, church, lighthouse and street are artistic interpretations. The map loads behind the welcome screen. Skip intro dismisses the film as soon as the map is ready. Reduced motion and blocked autoplay use a WebP contact sheet. All media is served locally with the site.
+
+Run `node scripts/check-intro.cjs` to verify the timeline and skipping. Run `node scripts/check-alerts.cjs` to check the simulated voice prompts. To re-render the bundled intro using Blender 4.3 and FFmpeg with libx264 and WebP support, run the following from the repository root.
+
+```sh
+frames=$(mktemp -d)
+for scene in 0 1 2 3; do
+  blender -b -t 8 -P scripts/intro.py -- "$scene" 0 59 "$frames"
+done
+sh scripts/encode-intro.sh "$frames"
+```

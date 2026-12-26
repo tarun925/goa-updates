@@ -247,4 +247,4 @@ $('#map').addEventListener('wheel',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('resize',()=>{size();layout();repaint()})
 size();home()
-setTimeout(()=>$('#splash').classList.add('done'),1050)
+window.goaMapReady()
