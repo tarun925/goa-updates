@@ -1,0 +1,57 @@
+import * as T from '../vendor/three.module.min.js'
+export const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+const colors=new Map()
+function color(t){
+ if(!colors.has(t))colors.set(t,new T.Color(t).toArray())
+ return colors.get(t)
+}
+export function edge(a,b){
+ const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)||.001
+ return {length,angle:Math.atan2(dz,dx),point:(d,out=0)=>
+  [a[0]+(dx*d+dz*out)/length,a[1]+(dz*d-dx*out)/length]}
+}
+export function frame(p,angle=0){
+ const c=Math.cos(angle),s=Math.sin(angle)
+ return (x,z)=>[p[0]+x*c-z*s,p[1]+x*s+z*c]
+}
+export const mean=p=>p.reduce(([x,z],[i,j])=>[x+i/p.length,z+j/p.length],[0,0])
+// XY plan coordinates are east and south. World Y is elevation.
+export class Batch{
+ v=[];rgb=[]
+ tri(a,b,c,t){
+  this.v.push(...a,...b,...c)
+  const k=color(t);this.rgb.push(...k,...k,...k)
+ }
+ quad(a,b,c,d,t){this.tri(a,b,c,t);this.tri(a,c,d,t)}
+ panel(a,b,y,h,t){
+  this.quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]],t)
+ }
+ cap(p,h,t,holes=[]){
+  const vec=r=>r.map(([x,z])=>new T.Vector2(x,z))
+  const outer=vec(p),inner=holes.map(vec)
+  const triangles=T.ShapeUtils.triangulateShape(outer,inner)
+  const v=outer.concat(...inner).map(q=>[q.x,h,q.y])
+  for(const [a,b,c] of triangles)this.tri(v[a],v[b],v[c],t)
+ }
+ solid(p,y,h,t,top=t,holes=[]){
+  for(const r of [p,...holes])for(let j=0;j<r.length;j++)this.panel(r[j],r[(j+1)%r.length],y,h,t)
+  this.cap(p,y+h,top,holes)
+ }
+ box(p,w,d,y,h,t,angle=0,top=t){
+  const pt=frame(p,angle),r=[pt(-w/2,-d/2),pt(w/2,-d/2),pt(w/2,d/2),pt(-w/2,d/2)]
+  for(let i=0;i<4;i++)this.panel(r[i],r[(i+1)%4],y,h,t)
+  this.quad(...r.map(([x,z])=>[x,y+h,z]),top)
+ }
+ cylinder([x,z],r,y,h,t){
+  this.solid(Array.from({length:12},(_,i)=>[x+r*Math.cos(i*Math.PI/6),z+r*Math.sin(i*Math.PI/6)]),y,h,t)
+ }
+ finish(){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(this.v,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3))
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  this.v=this.rgb=null
+  return new T.Mesh(g,material)
+ }
+}

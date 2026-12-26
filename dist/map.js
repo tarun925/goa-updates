@@ -1,5 +1,5 @@
 // Local ENU approximation in metres, south-positive. All camera distances are in metres.
-const xy=(lon,lat)=>[(lon-73.809)*107250,(15.4833-lat)*110650],canvas=document.querySelector('#world'),g=canvas.getContext('2d',{alpha:false})
+const xy=(lon,lat)=>[(lon-73.809)*107250,(15.4833-lat)*110650],canvas=document.querySelector('#world'),g=canvas.getContext('2d')
 
 // Stay on the through road past Kala Academy.
 const trace=[[8884,82517],[8908,82761],[8914,83183],[8886,83242],[8877,83296],[8882,83350],[8901,83401],[8932,83445],[8975,83481],[9025,83506],[9080,83517],[9119,83518],[9159,83511],[9196,83498],[9230,83478],[9451,83711],[10018,84369],[10484,84892],[11596,86139],[11647,86196],[11669,86220],[11690,86243],[12177,86771],[12930,87617],[13124,87836],[14473,89391],[14507,89430],[14594,89533],[15486,90506],[15545,90570],[15945,91007],[16888,92068],[17159,92373],[17264,92491],[17313,92546],[17334,92570],[17586,92854],[17852,93153],[17949,93295],[18074,93596],[18241,94013],[18284,94118],[18370,94093],[18494,94052],[18670,93993],[18964,93896],[19280,93800],[19559,93698],[19602,93682],[19783,93632],[19838,93614],[20653,93371],[20534,92771],[20489,92564],[20425,92056],[20386,91758],[20347,91665],[20239,91473]].map(([a,b])=>xy(73.8+a/1e6,15.4+b/1e6))
@@ -612,10 +612,49 @@ function lamp(o){
  if(o.signal){g.fillStyle='#202622';g.fillRect(b[0]-2,b[1],4,8)}
 }
 
+function drawRoute(){
+ const projected=path=>path.map(p=>project(p))
+ g.lineJoin='round';g.lineCap='round'
+ if(touring||filter==='Traffic'){
+ let seg=(a,b)=>projected([at(a),...route.filter((_,i)=>lengths[i]>a&&lengths[i]<b),at(b)])
+ stroke(seg(0,total),'#fbf7e8',9);stroke(seg(0,total),'#008c88',6)
+ if(Number.isFinite(trafficStart)){stroke(seg(Math.max(0,trafficStart-150),trafficStart),'#ffbb36',6);stroke(seg(trafficStart,trafficEnd),'#f65240',6)}
+ if(touring&&metres>0)stroke(seg(0,metres),'#566b76',6)
+ }
+
+}
+let environment=null,transition=null
+function useCanvas(error){
+ console.warn('Returning to Canvas',error)
+ environment?.dispose()
+ environment=null;canvas.style.opacity='';transition=null;repaint()
+}
+function switchView(three){
+ if(environment&&!calm.matches)transition={start:performance.now(),tilt,angle:Math.atan2(s,c)}
+ cam.three=three;cam.angle=three?.23:0;repaint()
+}
 function draw(){
  clock=calm.matches?0:performance.now()/1000
  scheduleScene()
- X=W*.48;Y=H*.465;F=H*.82;k=Math.min(W/480,H/790)*cam.zoom;tilt=cam.three?.878:0;cosT=Math.cos(tilt);sinT=Math.sin(tilt);s=Math.sin(cam.angle);c=Math.cos(cam.angle)
+ X=W*.48;Y=H*.465;F=H*.82;k=Math.min(W/480,H/790)*cam.zoom;tilt=cam.three?.878:0;
+ let angle=cam.angle
+ if(transition){
+  const t=ease((performance.now()-transition.start)/470)
+  tilt=transition.tilt+(tilt-transition.tilt)*t
+  angle=transition.angle+(angle-transition.angle)*t
+  if(t<1)repaint();else transition=null
+ }
+ cosT=Math.cos(tilt);sinT=Math.sin(tilt);s=Math.sin(angle);c=Math.cos(angle)
+ if(environment){
+  try{
+   if(environment.draw({W,H,F,k,X,Y,cam,tilt,angle,clock,moving:playing,events:touring||filter==='Events'||filter==='Explore'}))repaint()
+   canvas.style.opacity=touring||filter==='Traffic'?'1':'0'
+   g.clearRect(0,0,W,H)
+   drawRoute()
+   markers()
+   return
+  }catch(e){useCanvas(e)}
+ }
  let grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#629e7d');grad.addColorStop(.37,'#adbc87');grad.addColorStop(1,'#dfcc9e');g.fillStyle=grad;g.fillRect(0,0,W,H)
  ground()
  let projected=a=>a.map(p=>project(p))
@@ -641,12 +680,7 @@ function draw(){
  stroke(shoreLine,'#d3e2c8a0',3*k);stroke(shoreLine,'#fff',1.2*k)
  roadSurface()
  g.fillStyle=grain;g.fillRect(0,0,W,H)
- if(touring||filter==='Traffic'){
- let seg=(a,b)=>projected([at(a),...route.filter((_,i)=>lengths[i]>a&&lengths[i]<b),at(b)])
- stroke(seg(0,total),'#fbf7e8',9);stroke(seg(0,total),'#008c88',6)
- if(Number.isFinite(trafficStart)){stroke(seg(Math.max(0,trafficStart-150),trafficStart),'#ffbb36',6);stroke(seg(trafficStart,trafficEnd),'#f65240',6)}
- if(touring&&metres>0)stroke(seg(0,metres),'#566b76',6)
- }
+ drawRoute()
  let visible=[]
  for(let o of objects){
   if(o.car)o.update(clock)

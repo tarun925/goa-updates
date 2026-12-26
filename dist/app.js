@@ -101,7 +101,10 @@ function markers(){
  const pin=pins[o.id],main=o.id===priority
  const pos=o.id===6&&touring&&metres>=trafficStart&&metres<trafficEnd?at(trafficEnd):o.p
  let [x,y]=project(pos)
- if(o.id===1||o.id===2)y=project(o.p,cam.three?(o.id===1?31:49):0)[1]-6
+ if(o.id===1||o.id===2){
+  const h=environment?(o.id===1?12:23)*tilt/.878:cam.three?(o.id===1?31:49):0
+  ;[x,y]=project(o.p,h);y-=6
+ }
  else if(main)y-=22
  pin.hidden=(touring&&o.cat==='Events'&&o!==destination)||(touring&&o.simulated&&!main&&!alerts.some(a=>a.id===o.id&&metres<=a.m))||(!touring&&!matches(o))||x<18||x>W-17||y<45||y>H+42||(!main&&taken.some(([a,b])=>Math.hypot(a-x,b-y+25)<49))
  if(!pin.hidden){move(pin,x-21,y-45);pin.lastChild.hidden=x<62||x>W-62||(!main&&!(browsing&&!touring&&dist(o.p,origin())<90))||(touring&&o.id!==1&&o.id!==2&&o!==destination);taken.push([x,y-25])}
@@ -264,7 +267,7 @@ document.addEventListener('click',e=>{
  case 'local':choose(+arg);break
  case 'gps':useGPS();break
  case 'show':collapsed=true;browsing=true;filter='Explore';chips.scrollLeft=0;focusId=+arg;center(places[focusId].p,[1,2].includes(focusId)?3.1:1.85);home();break
- case 'view':cam.three=arg==='3D';cam.angle=cam.three?.23:0;repaint();break
+ case 'view':switchView(arg==='3D');break
  case 'filter':
  filter=arg;focusId=-1;collapsed=false;browsing=false;home()
  if(filter==='Explore')center(visitor)
@@ -322,3 +325,10 @@ window.addEventListener('resize',()=>{size();layout();repaint()})
 size();home()
 window.goaMapReady()
 new ResizeObserver(layout).observe(sheet)
+
+// Keep the original canvas above WebGL as the transparent route and pointer layer.
+if(new URLSearchParams(location.search).get('renderer')!=='canvas'){
+ import('./environment/renderer.js').then(m=>m.create(canvas,
+  {region,water,route,models,cars,objects,sprites,activities},useCanvas))
+  .then(view=>{environment=view;repaint()}).catch(useCanvas)
+}
