@@ -8,9 +8,12 @@ export async function plantingData(){
 }
 
 // Reuse GPU buffers by species, model variant and distance. No scene nodes per tree.
-export function foliage(scene,rows,height,library){
+export function foliage(scene,rows,height,library,breeze){
  const material=new T.MeshLambertMaterial({map:atlas(),emissive:0x080a04,vertexColors:true,side:T.DoubleSide,alphaTest:.31})
  library?.trunks(material)
+ const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:material.map,alphaTest:material.alphaTest,side:T.DoubleSide})
+ breeze?.bind(material)
+ breeze?.bind(depth)
  const expanded=new T.Box3()
  const cells=new Map(),batches=new Map(),stats={}
  const m=new T.Matrix4(),color=new T.Color(),ball=new T.Sphere()
@@ -86,6 +89,7 @@ export function foliage(scene,rows,height,library){
    if(!b.mesh||b.mesh.instanceMatrix.count<n){
     if(b.mesh){scene.remove(b.mesh);b.mesh.dispose()}
     b.mesh=new T.InstancedMesh(b.geometry,material,Math.max(32,2**Math.ceil(Math.log2(n))))
+    b.mesh.customDepthMaterial=depth
     b.mesh.frustumCulled=false
     b.mesh.castShadow=b.lod>0&&b.kind<6
     b.mesh.receiveShadow=true
@@ -104,7 +108,7 @@ export function foliage(scene,rows,height,library){
    mesh.instanceColor.needsUpdate=true
   }
  }
- return {update,stats,
+ return {update,stats,dispose(){depth.dispose()},
   setDetail(v){if(Number.isFinite(v))amount=Math.min(1,Math.max(0,v))},
   ground(){for(const c of cells.values())for(const t of c.items)t.y=height([t.x,t.z])}}
 }

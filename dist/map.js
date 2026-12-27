@@ -145,12 +145,20 @@ for(const [width,path,,surface,oneway] of region.roads){
  for(let i=1;i<path.length;i++)cumulative.push(cumulative.at(-1)+dist(path[i-1],path[i]))
  const length=cumulative.at(-1)
  if(length<48)continue
+ const bounds=[Infinity,Infinity,-Infinity,-Infinity]
+ for(const [x,z] of path){
+  bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.min(bounds[1],z)
+  bounds[2]=Math.max(bounds[2],x);bounds[3]=Math.max(bounds[3],z)
+ }
  const count=Math.max(1,Math.floor(length/(width>=7?78:162)))
  for(const dir of oneway?[1]:[1,-1]){
   const speed=width>=7?8.7:6.1
   for(let i=0;i<count;i++){
    const offset=(i+rnd()*.55)*length/count
-   cars.push({xy:path[0],h:1.6,car:true,tone:pick(['#eeeae2','#18677b','#e3a21b','#fafafa','#b63928','#8396a5','#303b47']),
+   // Reuse the same lane slots and random sequence as the original traffic.
+   const id=cars.length
+   const type=width>=8&&length>220&&id%9===0?'bus':id%4===1?'scooter':id%7===3?'taxi':'hatchback'
+   cars.push({bounds,type,xy:path[0],h:1.6,car:true,tone:pick(['#eeeae2','#18677b','#e3a21b','#fafafa','#b63928','#8396a5','#303b47']),
     update(time){
      const m=(offset+speed*time)%length
      const t=dir===1?m:length-m
@@ -187,7 +195,7 @@ function vehicle(o){
  g.globalAlpha=1
 }
 const calm=matchMedia('(prefers-reduced-motion: reduce)')
-let clock=0,scheduled
+let clock=0,scheduled,hiddenAt=document.hidden?performance.now():null,hiddenTime=0
 function animateMap(){
  if(document.hidden||calm.matches||playing||modal.open)return
  repaint()
@@ -197,7 +205,15 @@ function scheduleScene(){
  if(!calm.matches&&!playing&&!document.hidden&&!modal.open)
   scheduled=setTimeout(animateMap,cam.zoom>2?52:85)
 }
-document.addEventListener('visibilitychange',animateMap)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  hiddenAt=performance.now();clearTimeout(scheduled)
+  if(frame){cancelAnimationFrame(frame);frame=0}
+ }else{
+  if(hiddenAt!==null)hiddenTime+=performance.now()-hiddenAt
+  hiddenAt=null;repaint()
+ }
+})
 calm.addEventListener('change',repaint)
 document.querySelector('#modal').addEventListener('close',repaint)
 function block(x,y,w,d,h,angle,base=0,tone='#fff9e4',roof='#d86438',flat=false){
@@ -647,7 +663,7 @@ function switchView(three){
  cam.three=three;cam.angle=three?.23:0;repaint()
 }
 function draw(){
- clock=calm.matches?0:performance.now()/1000
+ clock=calm.matches?0:(performance.now()-hiddenTime)/1000
  scheduleScene()
  X=W*.48;Y=H*.465;F=H*.82;k=mapScale(cam.zoom);tilt=cam.three?.878:0;
  let angle=cam.angle
@@ -660,7 +676,7 @@ function draw(){
  cosT=Math.cos(tilt);sinT=Math.sin(tilt);s=Math.sin(angle);c=Math.cos(angle)
  if(environment){
   try{
-   if(environment.draw({W,H,F,k,X,Y,cam,tilt,angle,clock,perspective:touring,moving:playing,events:touring||filter==='Events'||filter==='Explore'}))repaint()
+   if(environment.draw({W,H,F,k,X,Y,cam,tilt,angle,clock,still:calm.matches,perspective:touring,moving:playing,events:touring||filter==='Events'||filter==='Explore'}))repaint()
    canvas.style.opacity=touring||filter==='Traffic'?'1':'0'
    g.clearRect(0,0,W,H)
    drawRoute()
@@ -731,4 +747,4 @@ function draw(){
  if(cam.three){let fog=g.createLinearGradient(0,0,0,H*.43);fog.addColorStop(0,'#dcf5efd0');fog.addColorStop(.43,'#ddf7ec50');fog.addColorStop(1,'#f7fff500');g.fillStyle=fog;g.fillRect(0,0,W,H*.43)}
  markers()
 }
-function repaint(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}
+function repaint(){if(!document.hidden&&!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}

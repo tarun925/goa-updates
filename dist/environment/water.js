@@ -17,6 +17,7 @@ const common=`
 const surface=`
  varying vec3 estuaryPoint;
  uniform sampler2D waveMap,mirrorMap;
+ uniform vec2 windTravel;
  uniform vec3 waterZenith,waterHorizon,solarRay;
  uniform mat4 mirrorVP;
  uniform float mirrorWeight;
@@ -32,11 +33,11 @@ const surface=`
   // A broad, slowly varying flow bends the smaller periodic normals.
   vec3 flow=texture2D(waveMap,rot*p/1379.+vec2(-.00004,.00002)*t).rgb-.5;
   vec2 drift=p+flow.xy*8.;
-  vec3 swell=texture2D(waveMap,(drift-vec2(.35,-.14)*t)/84.).rgb-.5;
-  vec3 chop=texture2D(waveMap,(rot*drift-vec2(.14,.08)*t)/17.3).rgb-.5;
-  vec3 fine=texture2D(waveMap,(p*rot+vec2(-.055,.09)*t)/4.7).rgb-.5;
+  vec3 swell=texture2D(waveMap,(drift-windTravel*.38)/84.).rgb-.5;
+  vec3 chop=texture2D(waveMap,(rot*(drift-windTravel*.16))/17.3).rgb-.5;
+  vec3 fine=texture2D(waveMap,((p-windTravel*.09)*rot)/4.7).rgb-.5;
   float plume=.5+.47*flow.b+.53*(texture2D(waveMap,drift/653.+swell.xy*.009).b-.5);
-  float phase=d*.78+t*1.19+.6*sin(p.y*.21+p.x*.11)+swell.b;
+  float phase=d*.78+t*1.04+windTravel.x*.165+.6*sin(p.y*.21+p.x*.11)+swell.b;
   float breaker=(1.-smoothstep(1.,18.,d))*(1.-smoothstep(.45,2.6,footprint));
   vec2 slope=swell.xy*.22+rot*chop.xy*.27+fine.xy*.17;
   slope.x+=.052*cos(phase)*breaker*coast;
@@ -75,12 +76,12 @@ const surface=`
  }
 `
 
-export async function waterSystem(renderer,scene,light,lite,coast){
+export async function waterSystem(renderer,scene,light,lite,coast,breeze){
  const loader=new T.TextureLoader()
  const [field,waves]=await Promise.all(['tideline.webp','ripples.png'].map(n=>loader.loadAsync(new URL(n,import.meta.url).href)))
  field.flipY=false
  waves.wrapS=waves.wrapT=T.RepeatWrapping
- const uniforms={tidalField:{value:field},waveMap:{value:waves},tideTime:{value:0},waterLevel:{value:1},
+ const uniforms={windTravel:breeze.drift,tidalField:{value:field},waveMap:{value:waves},tideTime:{value:0},waterLevel:{value:1},
   waterZenith:light.sky.zenith,waterHorizon:light.sky.horizon,solarRay:light.sky.sunDir,
   mirrorMap:{value:null},mirrorVP:{value:new T.Matrix4()},mirrorWeight:{value:0}}
  const mirror=planar(renderer,scene,uniforms,lite,coast)

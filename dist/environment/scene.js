@@ -1,3 +1,4 @@
+import {fleet} from './fleet.js'
 import {vehicleContacts} from './occlusion.js'
 import {S,paint} from './materials.js'
 import * as T from '../vendor/three.module.min.js'
@@ -103,6 +104,7 @@ export function city(scene,{region,route},roads,shared,ao){
 }
 
 export function traffic(scene,{cars,models},ao){
+ const variants=fleet(scene,cars)
  const contact=vehicleContacts(scene,cars.length)
  const radius=Math.max(...models.tyre.vertices.map(v=>-v[1]))
  const tmp=new T.Object3D(),color=new T.Color()
@@ -117,24 +119,33 @@ export function traffic(scene,{cars,models},ao){
   const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,color:name==='body'?0xffffff:name==='cabin'?0x334856:0x282c2e}),cars.length*(name==='tyre'?4:1))
   mesh.frustumCulled=false;mesh.receiveShadow=mesh.castShadow=true;scene.add(mesh);return mesh
  })
- return (clock,cam)=>{
+ const visible=new T.Sphere(new T.Vector3(),16)
+ return (clock,cam,frustum)=>{
+  for(const m of variants.values())m.count=0
   for(const m of meshes)m.count=0
   contact.material.opacity=ao.level.value
   contact.visible=ao.level.value>0
   contact.count=0
   for(const car of cars){
+   const [left,top,right,bottom]=car.bounds
+   if(cam.x<left-730||cam.x>right+730||cam.y<top-730||cam.y>bottom+730)continue
    car.update(clock)
    const [x,z]=car.xy,a=car.angle
    if(Math.hypot(cam.x-x,cam.y-z)>720||car.opacity<.1)continue
-   const put=(m,u,y,v)=>{
+   visible.center.set(x,1,z)
+   if(!frustum.intersectsSphere(visible))continue
+   const put=(m,u,y,v,sx=1,sz=1)=>{
     tmp.position.set(x+u*Math.cos(a)-v*Math.sin(a),y,z+u*Math.sin(a)+v*Math.cos(a))
-    tmp.rotation.y=-a;tmp.updateMatrix();m.setMatrixAt(m.count++,tmp.matrix)
+    tmp.rotation.y=-a;tmp.scale.set(sx,1,sz);tmp.updateMatrix();m.setMatrixAt(m.count++,tmp.matrix)
    }
-   if(contact.visible&&Math.hypot(cam.x-x,cam.y-z)<245)put(contact,0,.002,0)
+   if(contact.visible&&Math.hypot(cam.x-x,cam.y-z)<245)put(contact,0,.002,0,
+    car.type==='bus'?1.85:car.type==='scooter'?.41:1,car.type==='bus'?1.32:car.type==='scooter'?.27:1)
+   if(variants.has(car.type)){put(variants.get(car.type),0,0,0);continue}
    meshes[0].setColorAt(meshes[0].count,color.set(car.tone))
    put(meshes[0],0,.79,0);put(meshes[1],-.14,1.43,0)
    for(const u of [-1.39,1.39])for(const v of [-.89,.89])put(meshes[2],u,radius,v)
   }
+  for(const m of variants.values())if(m.count)m.instanceMatrix.needsUpdate=true
   contact.instanceMatrix.needsUpdate=true
   for(const m of meshes){
    m.instanceMatrix.needsUpdate=true

@@ -115,13 +115,14 @@ export function model(kind,level,seed){
   quad(offset(l,a+1.571,-w*.5,0),offset(l,a+1.571,w*.5,0),
        offset(v,a+1.571,w*.5,0),offset(v,a+1.571,-w*.5,0),tile,tone,gain)
  }
+ let anchor
  const root=new V(0,-.018,0)
  if(kind<2){
   const thin=kind===1,bend=(thin?.034:.079)*(seed?1.38:.72),radius=thin?.009:.014
   const trunk=t=>new V(bend*(t*t*1.5-.5*t),-.015+.825*t,.017*Math.sin(t*5))
   const steps=near?7:far?1:3
   for(let j=0;j<steps;j++)branch(trunk(j/steps),trunk((j+1)/steps),radius*(j?1:1.75),radius*.95,thin?'#a8a483':'#b59b7a',near)
-  const p=trunk(1)
+  const p=trunk(1);anchor=p
   if(near)branch(trunk(.91),p,radius*1.3,radius*1.9,thin?'#8eab53':'#827039')
   const n=far?9:thin?14:18
   for(let i=0;i<n;i++){
@@ -166,6 +167,7 @@ export function model(kind,level,seed){
   const tone=['#729540','#5c8949','#87a649','#537e5c'][kind-2]
   const spread=pine?.15:wide?.46:.33
   const fork=new V(.04*r(),pine?.81:wide?.32:.46,-.03)
+  anchor=fork
   branch(root,fork,wide?.041:.025,.015,'#806b54')
   const n=far?5:near?13:8
   for(let i=0;i<n;i++){
@@ -198,6 +200,19 @@ export function model(kind,level,seed){
   }
  }
  const g=new T.BufferGeometry()
+ // Fixed trunk cores, flexible outer branches, maximum travel at leaf tips.
+ const flex=new Float32Array(stems.length)
+ if(!far)for(let i=0;i<flex.length;i++){
+  const x=verts[3*i],y=verts[3*i+1],z=verts[3*i+2]
+  if(y<=.015)continue
+  if(kind<2){
+   if(!stems[i])flex[i]=.027*Math.min(1,Math.hypot(x-anchor.x,z-anchor.z,y-anchor.y)*3.2)
+  }else if(kind<6){
+   const radial=Math.hypot(x-anchor.x,z-anchor.z)
+   flex[i]=.014*T.MathUtils.smoothstep(radial,.055,.42)*T.MathUtils.smoothstep(y,0,.25)
+  }else flex[i]=(kind===8?.18:.075)*T.MathUtils.smoothstep(y,0,.78)
+ }
+ g.setAttribute('flex',new T.BufferAttribute(flex,1))
  g.setAttribute('stem',new T.Uint8BufferAttribute(stems,1))
  g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
