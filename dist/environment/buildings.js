@@ -28,11 +28,17 @@ export function style([p,h,name,,,shape,holes=[]]){
  })&&(shape==='gabled'||['house','villa','hotel'].includes(type))
  return {p,h,name,holes,id,center,sides,front,type,pitched}
 }
+const hasBalconies=type=>['apartment','hotel','villa'].includes(type)
+const bayCount=length=>Math.max(1,Math.floor(length/3.25))
 export function shell(b,o){
  const {p,h,name,holes,id,center,sides,type,pitched}=o
  const finish=type==='villa'?['#e0a353','#bd7362','#8eb1aa'].map(t=>paint(S.plaster,t))[id%3]:
  type==='institution'?trim:plaster[id%plaster.length]
  const wall={...finish,edge:Math.round(h*100)}
+ if(hasBalconies(type)&&o.front.length>=2.6){
+  const i=sides.indexOf(o.front)
+  wall.bays={a:p[i],b:p[(i+1)%p.length],count:bayCount(o.front.length),sign:id%2?-1:1}
+ }
  const roof=tiles[(id>>5)&3]
  if(pitched){
   // Convex hips: construct the two ridge ends inside opposite short edges.
@@ -74,7 +80,7 @@ export function detail(b,o,clear){
   if(l<2.6)continue
   const box=(x,out,w,d,y,r,t)=>b.box(q(x,out),w,d,y,r,t,a)
   const pane=(x,out,w,y,r,t)=>b.panel(q(x-w/2,out),q(x+w/2,out),y,r,t)
-  const n=Math.max(1,Math.floor(l/3.25)),pitch=l/n
+  const n=bayCount(l),pitch=l/n
   for(let j=0;j<floors;j++){
    const y=j*step
    if(j&&side===front)box(l/2,.07,l,.16,y-.12,.16,trim)
@@ -92,7 +98,7 @@ export function detail(b,o,clear){
      box(x,.12,w+.22,.3,sill-.1,.12,trim)
      if(villa)for(const k of [-1,1])pane(x+k*(w/2+.32),.045,.46,sill,height,paint(S.wood,'#406c68'))
     }
-    if(j&&['apartment','hotel','villa'].includes(type)&&i%2===id%2){
+    if(j&&hasBalconies(type)&&i%2===id%2){
      const span=pitch*.86
      box(x,.54,span,1.12,y,.17,{...trim,edge:65535})
      for(const dy of [.5,1.12])box(x,1.05,span,.07,y+dy,.065,rail)

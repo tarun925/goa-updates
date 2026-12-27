@@ -1,3 +1,4 @@
+import {indirect} from './indirect.js'
 import {soften} from './lighting.js'
 import {weather} from './weather.js'
 import * as T from '../vendor/three.module.min.js'
@@ -99,7 +100,7 @@ const common=`
 `
 
 export async function library(renderer,scene,lite){
- const [map,cube,aging]=await Promise.all([array(renderer),surroundings(),weather(scene,lite)])
+ const [map,cube,aging,bounce]=await Promise.all([array(renderer),surroundings(),weather(scene,lite),indirect(lite)])
  const strength={value:1}
  function bind(s){
   soften(s)
@@ -153,6 +154,7 @@ export async function library(renderer,scene,lite){
    #include <opaque_fragment>
   `)
   aging.city(s)
+  bounce.bind(s,'city')
  }
  function ground(s){
   bind(s)
@@ -168,6 +170,7 @@ export async function library(renderer,scene,lite){
    diffuseColor.rgb*=matte(mix(soil,edge,.85*max(grass,beach)));
   `)
   aging.ground(s)
+  bounce.bind(s,'ground')
  }
  function trunks(material){
   material.onBeforeCompile=s=>{
@@ -181,9 +184,10 @@ export async function library(renderer,scene,lite){
     #include <color_fragment>
     if(stemUV.z>.5)diffuseColor.rgb*=matte(finishAt(stemUV.xy,11));
    `)
+   bounce.bind(s,'plant',aging.exposure)
   }
  }
- return {city,ground,trunks,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
+ return {city,ground,trunks,setIndirect:bounce.set,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
   set(v){if(Number.isFinite(v))strength.value=T.MathUtils.clamp(v,0,1)},
-  dispose(){aging.dispose();map.dispose();cube.dispose();city.dispose()}}
+  dispose(){bounce.dispose();aging.dispose();map.dispose();cube.dispose();city.dispose()}}
 }

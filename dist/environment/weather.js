@@ -165,6 +165,7 @@ export async function weather(scene,lite){
   s.fragmentShader=s.fragmentShader.replace('void main() {',shared+code+'\nvoid main() {')
  }
  return {
+  exposure,
   city(s){
    bind(s,city)
    s.uniforms.streetMask={value:street}

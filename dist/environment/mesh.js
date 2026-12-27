@@ -17,7 +17,7 @@ export function frame(p,angle=0){
 export const mean=p=>p.reduce(([x,z],[i,j])=>[x+i/p.length,z+j/p.length],[0,0])
 // XY plan coordinates are east and south. World Y is elevation.
 export class Batch{
- v=[];rgb=[];kinds=[];edges=[]
+ v=[];rgb=[];kinds=[];edges=[];fronts=[]
  tri(a,b,c,t){
   this.v.push(...a,...b,...c)
   const e=t.edge??0;this.edges.push(e,e,e)
@@ -26,6 +26,10 @@ export class Batch{
  }
  quad(a,b,c,d,t){this.tri(a,b,c,t);this.tri(a,c,d,t)}
  panel(a,b,y,h,t){
+  if(t.bays&&a===t.bays.a&&b===t.bays.b){
+   const {count,sign}=t.bays
+   this.fronts.push([this.v.length/3,100*sign,100*sign*(count+1)])
+  }
   this.quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]],t)
  }
  cap(p,h,t,holes=[]){
@@ -53,6 +57,11 @@ export class Batch{
   g.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3))
   g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
   g.setAttribute('weatherEdge',new T.Uint16BufferAttribute(this.edges,1))
+  if(shared!==material){
+   const bays=new Int16Array(this.v.length/3)
+   for(const [index,a,b] of this.fronts)bays.set([a,b,b,a,b,a],index)
+   g.setAttribute('bayCoord',new T.Int16BufferAttribute(bays,1))
+  }
   g.computeVertexNormals()
   g.computeBoundingSphere()
   this.v=this.rgb=this.kinds=this.edges=null
