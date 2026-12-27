@@ -1,3 +1,4 @@
+import {atmosphere} from './atmosphere.js'
 import {waterSystem} from './water.js'
 import {lighting} from './lighting.js'
 import {library} from './materials.js'
@@ -33,19 +34,20 @@ export async function create(host,data,onLoss){
  }
  try{
   const lite=renderer.capabilities.maxTextureSize<4096||navigator.deviceMemory<=4
-  const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer,scene,lite)])
+  light=lighting(scene,renderer,lite)
+  const air=atmosphere(light,lite)
+  const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer,scene,lite,air)])
   materials=surfaces
   materials.ao.prepare(data.region,roads,rows)
-  light=lighting(scene,renderer,lite)
   ocean=await waterSystem(renderer,scene,light,lite,data.region.coast)
-  const ground=terrain(scene,data,surface,materials,ocean)
+  const ground=terrain(scene,data,surface,materials,ocean,air)
   const update=city(scene,data,roads,materials.city,materials.ao),drive=traffic(scene,data,materials.ao)
   const plants=foliage(scene,rows,ground.height,materials)
   const showVenues=venues(scene,data.activities,materials.city)
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
-  return {dispose,setWater:ocean.set,setReflections:ocean.setReflections,setTranslucency:materials.setTranslucency,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
+  return {dispose,setAtmosphere:air.set,setShafts:air.setShafts,setWater:ocean.set,setReflections:ocean.setReflections,setTranslucency:materials.setTranslucency,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
    plants,setFoliage:plants.setDetail,height:ground.height,setGrain:ground.setGrain,
    setTerrain(v){ground.setDetail(v);plants.ground()},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},
@@ -86,6 +88,7 @@ export async function create(host,data,onLoss){
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     ground.update(cam,frustum,scale)
     const pending=update(cam,frustum,amount*scale)
+    air.update(camera)
     light.update(camera,cam,k,scale)
     plants.update(cam,frustum,camera,scale,light.reach)
     materials.ao.update(cam)

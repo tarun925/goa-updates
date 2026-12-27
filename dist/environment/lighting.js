@@ -46,7 +46,7 @@ function skyDome(scene,ray){
   fragmentShader:`
    varying vec3 sight;
    uniform vec3 sunDir,zenith,horizon;
-   uniform float warmth;
+   uniform float warmth,airStrength;
    void main(){
     vec3 v=normalize(sight);
     float sky=pow(clamp(v.y*1.32,0.,1.),.58);
@@ -54,6 +54,8 @@ function skyDome(scene,ray){
     vec3 air=mix(horizon,zenith,sky);
     air+=vec3(1.,.65,.26)*(.19+warmth*.26)*pow(toward,18.);
     air+=vec3(1.,.78,.43)*(.36*pow(toward,580.)+7.*smoothstep(.999971,.999995,toward));
+    float veil=airStrength*exp(-abs(v.y)*13.);
+    air+=veil*mix(vec3(.018,.023,.026),vec3(.093,.048,.018),warmth*warmth);
     gl_FragColor=vec4(air,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -124,7 +126,7 @@ export function lighting(scene,renderer,lite){
   // Foliage LOD, new detail tiles and traffic can change inside the snapped box.
   shadow.needsUpdate=true
  }
- return {set,update,sky,get reach(){return reach},
+ return {set,update,sky,shadowMatrix:shadow.matrix,get reach(){return reach},
   setShadows(v){if(Number.isFinite(v))level=T.MathUtils.clamp(v,0,1)},
   dispose(){shadow.dispose()}}
 }

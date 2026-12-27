@@ -101,7 +101,7 @@ const common=`
  }
 `
 
-export async function library(renderer,scene,lite){
+export async function library(renderer,scene,lite,air){
  const [map,cube,aging,bounce]=await Promise.all([array(renderer),surroundings(),weather(scene,lite),indirect(lite)])
  const ao=occlusion(lite)
  const strength={value:1}
@@ -159,6 +159,7 @@ export async function library(renderer,scene,lite){
   aging.city(s)
   bounce.bind(s,'city')
   ao.bind(s,true)
+  air?.bind(s)
  }
  function ground(s){
   bind(s)
@@ -192,6 +193,7 @@ export async function library(renderer,scene,lite){
    `)
    bounce.bind(s,'plant',aging.exposure)
    leaves.bind(s)
+   air?.bind(s)
   }
  }
  return {city,ground,trunks,ao,setTranslucency:leaves.set,setIndirect:bounce.set,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,

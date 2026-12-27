@@ -114,7 +114,7 @@ function bank(coast,field){
  return mesh
 }
 
-export function terrain(scene,{water,region},{map,field},library,ocean){
+export function terrain(scene,{water,region},{map,field},library,ocean,air){
  let detail=1
  const grain={value:1}
  const material=new T.MeshLambertMaterial({map,depthWrite:false})
@@ -134,6 +134,7 @@ export function terrain(scene,{water,region},{map,field},library,ocean){
   `)
   library?.ground(s)
   ocean?.bind(s,true)
+  air?.bind(s)
  }
  const backdrop=new Batch()
  backdrop.cap([[-8000,-8000],[8000,-8000],[8000,8000],[-8000,8000]],-2,'#abb18e')
@@ -158,10 +159,13 @@ export function terrain(scene,{water,region},{map,field},library,ocean){
    diffuseColor.rgb=mix(vec3(.093,.323,.366),diffuseColor.rgb,smoothstep(0.,28.,min(border.x,border.y)));
   `)
   ocean?.bind(s,false)
+  air?.bind(s,true)
  }
  river.receiveShadow=true
  river.renderOrder=-9
- scene.add(river,bank(region.coast,field))
+ const edge=bank(region.coast,field)
+ edge.material.onBeforeCompile=s=>air?.bind(s)
+ scene.add(river,edge)
  const tiles=[],flat=[],coords=[]
  for(let z=Z;z<Z+H;z+=span)for(let x=X;x<X+W;x+=span){
   const base=(x-X)/2+(z-Z)/2*cols
