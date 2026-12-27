@@ -124,7 +124,7 @@ export function lighting(scene,renderer,lite){
   // Foliage LOD, new detail tiles and traffic can change inside the snapped box.
   shadow.needsUpdate=true
  }
- return {set,update,get reach(){return reach},
+ return {set,update,sky,get reach(){return reach},
   setShadows(v){if(Number.isFinite(v))level=T.MathUtils.clamp(v,0,1)},
   dispose(){shadow.dispose()}}
 }

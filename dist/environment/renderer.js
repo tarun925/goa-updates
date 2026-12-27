@@ -1,3 +1,4 @@
+import {waterSystem} from './water.js'
 import {lighting} from './lighting.js'
 import {library} from './materials.js'
 import {foliage,plantingData} from './foliage.js'
@@ -15,7 +16,7 @@ export async function create(host,data,onLoss){
  const scene=new T.Scene(),rideCamera=new T.PerspectiveCamera(),mapCamera=new T.OrthographicCamera()
  let camera=mapCamera
  const matrix=new T.Matrix4(),frustum=new T.Frustum()
- let failed=false,materials,light
+ let failed=false,materials,light,ocean
  renderer.debug.onShaderError=(gl,p,v,f)=>{failed=true;console.error(gl.getProgramInfoLog(p),gl.getShaderInfoLog(v),gl.getShaderInfoLog(f))}
  function dispose(){
   canvas.remove()
@@ -25,6 +26,7 @@ export async function create(host,data,onLoss){
    o.material?.dispose()
    if(o.isInstancedMesh)o.dispose()
   })
+  ocean?.dispose()
   light?.dispose()
   materials?.dispose()
   renderer.dispose()
@@ -34,15 +36,16 @@ export async function create(host,data,onLoss){
   const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer,scene,lite)])
   materials=surfaces
   materials.ao.prepare(data.region,roads,rows)
-  const ground=terrain(scene,data,surface,materials)
   light=lighting(scene,renderer,lite)
+  ocean=await waterSystem(renderer,scene,light,lite,data.region.coast)
+  const ground=terrain(scene,data,surface,materials,ocean)
   const update=city(scene,data,roads,materials.city,materials.ao),drive=traffic(scene,data,materials.ao)
   const plants=foliage(scene,rows,ground.height,materials)
   const showVenues=venues(scene,data.activities,materials.city)
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
-  return {dispose,setTranslucency:materials.setTranslucency,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
+  return {dispose,setWater:ocean.set,setReflections:ocean.setReflections,setTranslucency:materials.setTranslucency,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
    plants,setFoliage:plants.setDetail,height:ground.height,setGrain:ground.setGrain,
    setTerrain(v){ground.setDetail(v);plants.ground()},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},
@@ -87,6 +90,7 @@ export async function create(host,data,onLoss){
     plants.update(cam,frustum,camera,scale,light.reach)
     materials.ao.update(cam)
     drive(clock,cam)
+    ocean.update(camera,clock,scale)
     renderer.render(scene,camera)
     if(failed||gl.isContextLost())throw Error('3D rendering unavailable')
     return pending
