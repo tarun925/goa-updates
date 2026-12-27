@@ -17,10 +17,11 @@ export function frame(p,angle=0){
 export const mean=p=>p.reduce(([x,z],[i,j])=>[x+i/p.length,z+j/p.length],[0,0])
 // XY plan coordinates are east and south. World Y is elevation.
 export class Batch{
- v=[];rgb=[]
+ v=[];rgb=[];kinds=[]
  tri(a,b,c,t){
   this.v.push(...a,...b,...c)
-  const k=color(t);this.rgb.push(...k,...k,...k)
+  const id=t.kind??0;this.kinds.push(id,id,id)
+  const k=color(t.tone??t);this.rgb.push(...k,...k,...k)
  }
  quad(a,b,c,d,t){this.tri(a,b,c,t);this.tri(a,c,d,t)}
  panel(a,b,y,h,t){
@@ -45,13 +46,14 @@ export class Batch{
  cylinder([x,z],r,y,h,t){
   this.solid(Array.from({length:12},(_,i)=>[x+r*Math.cos(i*Math.PI/6),z+r*Math.sin(i*Math.PI/6)]),y,h,t)
  }
- finish(){
+ finish(shared=material){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(this.v,3))
   g.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3))
+  g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
   g.computeVertexNormals()
   g.computeBoundingSphere()
-  this.v=this.rgb=null
-  return new T.Mesh(g,material)
+  this.v=this.rgb=this.kinds=null
+  return new T.Mesh(g,shared)
  }
 }

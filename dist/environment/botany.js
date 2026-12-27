@@ -80,10 +80,11 @@ const V=T.Vector3
 function offset(p,a,d,h){return new V(p.x+d*Math.cos(a),p.y+h,p.z+d*Math.sin(a))}
 export function model(kind,level,seed){
  const r=random(539+kind*73+seed*1597),near=level===2,far=!level
- const verts=[],colors=[],uv=[],indices=[]
- function quad(a,b,c,d,tile,tone,gain=1,t=0,u=1){
+ const verts=[],stems=[],colors=[],uv=[],indices=[]
+ function quad(a,b,c,d,tile,tone,gain=1,t=0,u=1,stem=0){
   const n=verts.length/3,col=new T.Color(tone).multiplyScalar(gain)
   for(const p of [a,b,c,d]){
+   stems.push(stem)
    verts.push(p.x,p.y,p.z)
    colors.push(col.r,col.g,col.b)
   }
@@ -95,7 +96,7 @@ export function model(kind,level,seed){
   const sides=near?(ring?9:5):3
   const dir=b.clone().sub(a).normalize(),side=new V(1,0,0).cross(dir).normalize(),up=dir.clone().cross(side)
   const rim=(p,d,i)=>p.clone().addScaledVector(side,d*Math.cos(i*tau/sides)).addScaledVector(up,d*Math.sin(i*tau/sides))
-  for(let i=0;i<sides;i++)quad(rim(a,ra,i),rim(a,ra,i+1),rim(b,rb,i+1),rim(b,rb,i),ring?14:15,tone,.72+.24*Math.sin(i*tau/sides))
+  for(let i=0;i<sides;i++)quad(rim(a,ra,i),rim(a,ra,i+1),rim(b,rb,i+1),rim(b,rb,i),ring?14:15,tone,.72+.24*Math.sin(i*tau/sides),0,1,1)
  }
  function fan(p,a,w,h,slope,tile,tone,gain){
   const l=offset(p,a,-h*.5,-slope*.5),v=offset(p,a,h*.5,slope*.5)
@@ -185,6 +186,7 @@ export function model(kind,level,seed){
   }
  }
  const g=new T.BufferGeometry()
+ g.setAttribute('stem',new T.Uint8BufferAttribute(stems,1))
  g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))

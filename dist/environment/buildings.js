@@ -1,8 +1,9 @@
+import {S,paint} from './materials.js'
 import {edge,mean} from './mesh.js'
 import {landmark} from './landmarks.js'
-const plaster=['#e5ccb0','#d6bfa7','#f0dfc3','#d6d6c9','#c4cfcb','#deaf87','#e6bf81']
-const tiles=['#ae5639','#a3543e','#bd6946','#944a36']
-const trim='#f8ecd6',glass='#425966',rail='#595953'
+const plaster=['#e5ccb0','#d6bfa7','#f0dfc3','#d6d6c9','#c4cfcb','#deaf87','#e6bf81'].map(t=>paint(S.plaster,t))
+const tiles=['#ae5639','#a3543e','#bd6946','#944a36'].map(t=>paint(S.roof,t))
+const trim=paint(S.wash,'#f8ecd6'),glass=paint(S.glass,'#425966'),rail=paint(S.paint,'#595953')
 function inside([x,y],p){
  let hit=false
  for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -29,7 +30,7 @@ export function style([p,h,name,,,shape,holes=[]]){
 }
 export function shell(b,o){
  const {p,h,name,holes,id,center,sides,type,pitched}=o
- const wall=type==='villa'?['#e0a353','#bd7362','#8eb1aa'][id%3]:
+ const wall=type==='villa'?['#e0a353','#bd7362','#8eb1aa'].map(t=>paint(S.plaster,t))[id%3]:
  type==='institution'?trim:plaster[id%plaster.length]
  const roof=tiles[(id>>5)&3]
  if(pitched){
@@ -50,7 +51,7 @@ export function shell(b,o){
    const a=e[i],c=e[(i+1)%4],r=ends[i>>1]
    b.tri(a,c,r,roof)
    if(i%2)b.tri(c,ends[1-(i>>1)],r,roof)
-   b.panel([a[0],a[2]],[c[0],c[2]],h-rise-.16,.16,'#773e30')
+   b.panel([a[0],a[2]],[c[0],c[2]],h-rise-.16,.16,paint(S.wood,'#773e30'))
   }
   o.eave=h-rise
  }else{
@@ -80,14 +81,14 @@ export function detail(b,o,clear){
     const w=Math.min(pitch*.82,store?3.4:door?1.38:1.59)
     const sill=y+(door?0:step*.23),height=step*(door?.78:.51)
     // Reveal faces stand proud of the recessed pane.
-    pane(x,.035,w,sill,height,door?'#674a37':glass)
+    pane(x,.035,w,sill,height,door?paint(S.wood,'#674a37'):glass)
     if(side!==front)continue
     box(x,.09,w+.27,.28,sill+height,.15,trim)
     for(const k of [-1,1])box(x+k*w/2,.08,.11,.19,sill,height,trim)
     if(!door){
      pane(x,.05,.06,sill,height,trim)
      box(x,.12,w+.22,.3,sill-.1,.12,trim)
-     if(villa)for(const k of [-1,1])pane(x+k*(w/2+.32),.045,.46,sill,height,'#406c68')
+     if(villa)for(const k of [-1,1])pane(x+k*(w/2+.32),.045,.46,sill,height,paint(S.wood,'#406c68'))
     }
     if(j&&['apartment','hotel','villa'].includes(type)&&i%2===id%2){
      const span=pitch*.86
@@ -95,12 +96,12 @@ export function detail(b,o,clear){
      for(const dy of [.5,1.12])box(x,1.05,span,.07,y+dy,.065,rail)
      for(let m=-2;m<=2;m++)box(x+m*span*.24,1.05,.055,.055,y,.99+.14,rail)
     }else if((j+i+id)%5===0&&!door&&!villa){
-     box(x,.24,.84,.46,sill-.48,.42,'#e2e0d7')
-     pane(x,.48,.53,sill-.41,.26,'#8a928d')
+     box(x,.24,.84,.46,sill-.48,.42,paint(S.paint,'#e2e0d7'))
+     pane(x,.48,.53,sill-.41,.26,paint(S.metal,'#8a928d'))
     }
     if(door&&clear(q(x,1.38),1.23)){
      for(let t=0;t<3;t++)box(x,.84-t*.3,1.9,.4,0,.12*(t+1),'#b9ac99')
-     if(store||villa)box(x,.68,2.54,1.4,height+.15,.2,store?'#397971':trim)
+     if(store||villa)box(x,.68,2.54,1.4,height+.15,.2,store?paint(S.paint,'#397971'):trim)
     }
    }
   }
@@ -114,7 +115,7 @@ export function detail(b,o,clear){
     box(x,1.48,.31,.06,top+.91,.075,rail)
    }
    box(6.22,.78,.9,1.45,0,step,trim)
-   pane(6.22,.04,1,step,step*.72,'#655341')
+   pane(6.22,.04,1,step,step*.72,paint(S.wood,'#655341'))
   }
   if(side===front&&villa&&l>8&&Array.from({length:Math.ceil(l)+1},(_,i)=>clear(q(i,2.6),.8)).every(Boolean)){
    const gate=(Math.floor(n/2)+.5)*pitch
@@ -136,7 +137,7 @@ export function detail(b,o,clear){
   b.cylinder(center,.9,h+1.53,.13,'#29383a')
  }
 }
-const wallTrim='#d2b48f'
+const wallTrim=paint(S.laterite,'#d2b48f')
 
 function boxParapet(b,length,angle,point,h){
  if(length>.6)b.box(point(length/2,-.095),length,.19,h,.34,'#c6b9a5',angle,trim)

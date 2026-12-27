@@ -1,3 +1,4 @@
+import {S,paint} from './materials.js'
 import * as T from '../vendor/three.module.min.js'
 import {Batch,edge} from './mesh.js'
 import {style,shell,detail} from './buildings.js'
@@ -33,7 +34,7 @@ function clearance(region){
   return true
  }
 }
-export function city(scene,{region,route},roads){
+export function city(scene,{region,route},roads,shared){
  const tiles=new Map()
  function cell([x,z]){
   const i=Math.floor(x/128),j=Math.floor(z/128),key=i*10000+j
@@ -43,7 +44,7 @@ export function city(scene,{region,route},roads){
  for(const [kind,...rings] of roads){
   const [p,...holes]=rings.map(r=>r.map(([x,z])=>[x*.01,z*.01]))
   const b=cell(p[0]).batch,h=[0,.025,.125,.1,.16,.012][kind]
-  const tone=['#595d60','#bdad96','#c6bfb1','#869c64','#e1dbca','#fbf4db'][kind]
+  const tone=paint([S.asphalt,S.paver,S.paver,S.grass,S.concrete,S.stripe][kind],['#595d60','#bdad96','#c6bfb1','#869c64','#e1dbca','#fbf4db'][kind])
   if(kind===0||kind===5)b.cap(p,h,tone,holes)
   else b.solid(p,-.04,h+.04,tone,tone,holes)
  }
@@ -51,14 +52,14 @@ export function city(scene,{region,route},roads){
   const o=style(data),t=cell(o.center)
   t.houses.push(o);shell(t.batch,o)
  }
- for(const p of region.lamps)cell(p).batch.box(p,.16,.16,0,7,'#636769')
+ for(const p of region.lamps)cell(p).batch.box(p,.16,.16,0,7,paint(S.metal,'#636769'))
  for(const p of region.signals){
   const b=cell(p).batch
-  b.box(p,.18,.18,0,4.5,'#434642');b.box(p,.47,.52,3.5,1.35,'#273137')
+  b.box(p,.18,.18,0,4.5,paint(S.paint,'#434642'));b.box(p,.47,.52,3.5,1.35,paint(S.paint,'#273137'))
  }
  const cells=[...tiles.values()],clear=clearance(region)
  for(const t of cells){
-  const mesh=t.batch.finish()
+  const mesh=t.batch.finish(shared)
   scene.add(mesh);delete t.batch
   t.priority=route.some(([x,z])=>Math.hypot(t.x-x,t.z-z)<140)
  }
@@ -74,7 +75,7 @@ export function city(scene,{region,route},roads){
     quota--
     const b=new Batch()
     for(const o of t.houses)detail(b,o,clear)
-    t.details=b.finish();scene.add(t.details)
+    t.details=b.finish(shared);scene.add(t.details)
    }
    if(t.details){
     t.details.visible=near
@@ -122,19 +123,19 @@ export function traffic(scene,{cars,models}){
 }
 
 // Keep the two fictional Campal events at their existing coordinates.
-export function venues(scene,activities){
+export function venues(scene,activities,shared){
  const b=new Batch()
  for(const {xy:[x,z],kind} of activities){
   const n=kind==='stage'?1:4,w=n===1?12:4
   for(let i=0;i<n;i++){
    const a=x+(i-(n-1)/2)*5
-   b.box([a,z],w,4,0,.64,'#896750')
-   for(const j of [-1,1])b.box([a+j*(w/2-.2),z],.19,.2,.6,3, '#493f38')
+   b.box([a,z],w,4,0,.64,paint(S.wood,'#896750'))
+   for(const j of [-1,1])b.box([a+j*(w/2-.2),z],.19,.2,.6,3, paint(S.wood,'#493f38'))
    b.box([a,z],w+.42,4.4,3.58,.34,n===1?'#564c66':i%2?'#b66244':'#f6dbb6')
    b.box([a,z+1],w*.81,1,.64,1.25,n===1?'#433552':'#ad7150')
   }
  }
- const mesh=b.finish()
+ const mesh=b.finish(shared)
  scene.add(mesh)
  return visible=>mesh.visible=visible
 }

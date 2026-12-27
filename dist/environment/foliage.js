@@ -8,8 +8,9 @@ export async function plantingData(){
 }
 
 // Reuse GPU buffers by species, model variant and distance. No scene nodes per tree.
-export function foliage(scene,rows,height){
+export function foliage(scene,rows,height,library){
  const material=new T.MeshBasicMaterial({map:atlas(),vertexColors:true,side:T.DoubleSide,alphaTest:.31})
+ library?.trunks(material)
  const cells=new Map(),batches=new Map(),stats={}
  const m=new T.Matrix4(),color=new T.Color(),ball=new T.Sphere()
  // Soft contact directly under roots. Keep it below road grade and fade

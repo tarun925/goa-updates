@@ -1,3 +1,4 @@
+import {library} from './materials.js'
 import {foliage,plantingData} from './foliage.js'
 import {terrain,terrainData} from './terrain.js'
 import * as T from '../vendor/three.module.min.js'
@@ -13,8 +14,8 @@ export async function create(host,data,onLoss){
  const scene=new T.Scene(),rideCamera=new T.PerspectiveCamera(),mapCamera=new T.OrthographicCamera()
  let camera=mapCamera
  const matrix=new T.Matrix4(),frustum=new T.Frustum()
- let failed=false
- renderer.debug.onShaderError=()=>{failed=true}
+ let failed=false,materials
+ renderer.debug.onShaderError=(gl,p,v,f)=>{failed=true;console.error(gl.getProgramInfoLog(p),gl.getShaderInfoLog(v),gl.getShaderInfoLog(f))}
  function dispose(){
   canvas.remove()
   scene.traverse(o=>{
@@ -23,22 +24,24 @@ export async function create(host,data,onLoss){
    o.material?.dispose()
    if(o.isInstancedMesh)o.dispose()
   })
+  materials?.dispose()
   renderer.dispose()
  }
  try{
   const lite=renderer.capabilities.maxTextureSize<4096||navigator.deviceMemory<=4
-  const [roads,surface,rows]=await Promise.all([roadData(),terrainData(lite),plantingData()])
-  const ground=terrain(scene,data,surface)
+  const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer)])
+  materials=surfaces
+  const ground=terrain(scene,data,surface,materials)
   const sun=new T.DirectionalLight(0xfff2de,1.83)
   sun.position.set(-5,9,4)
   scene.add(sun,new T.HemisphereLight(0xfffcfa,0xd3c6b9,1.77))
-  const update=city(scene,data,roads),drive=traffic(scene,data)
-  const plants=foliage(scene,rows,ground.height)
-  const showVenues=venues(scene,data.activities)
+  const update=city(scene,data,roads,materials.city),drive=traffic(scene,data)
+  const plants=foliage(scene,rows,ground.height,materials)
+  const showVenues=venues(scene,data.activities,materials.city)
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
-  return {dispose,get camera(){return camera},stats:renderer.info.render,
+  return {dispose,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
    plants,setFoliage:plants.setDetail,height:ground.height,setGrain:ground.setGrain,
    setTerrain(v){ground.setDetail(v);plants.ground()},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},

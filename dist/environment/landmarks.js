@@ -1,3 +1,4 @@
+import {S,paint} from './materials.js'
 import {frame} from './mesh.js'
 // Anchor frames can also position future metre-scale glTF replacements.
 export const anchors={
@@ -6,27 +7,27 @@ export const anchors={
 }
 export function landmark(b,name){
  const {origin,angle}=anchors[name],pt=frame(origin,angle)
- const ivory='#fff8de',trim='#dbc6a2',glass='#364748',red='#a35237'
+ const ivory=paint(S.wash,'#fff8de'),trim='#dbc6a2',glass=paint(S.glass,'#364748'),red=paint(S.roof,'#a35237')
  const box=(x,z,w,d,y,h,t)=>b.box(pt(x,z),w,d,y,h,t,angle)
  if(name==='academy'){
   // Long shaded colonnade along the mapped southern auditorium wing.
   box(46,-5,91,10,6.4,.48,'#d9c7af')
   for(let i=1;i<92;i+=4){
-   box(i,.27,.46,.54,0,6.4,'#a96e4b')
+   box(i,.27,.46,.54,0,6.4,paint(S.laterite,'#a96e4b'))
    box(i,0,.7,.94,5.5,.52,ivory)
    if(i<89)box(i+2,.03,3.54,.08,.4,5.4,glass)
   }
   for(const y of [3.2,6.1])box(46,.48,92,1.45,y,.34,ivory)
-  box(55,-21,38,23,6.4,4.6,'#b78a68')
+  box(55,-21,38,23,6.4,4.6,paint(S.laterite,'#b78a68'))
   box(55,-21,39,24,11,.43,'#f1ddbb')
-  for(let i=0;i<5;i++)box(55,-29+i*4,35,1,11.43,.44,'#959f99')
+  for(let i=0;i<5;i++)box(55,-29+i*4,35,1,11.43,.44,paint(S.metal,'#959f99'))
   // Recessed gallery and sun breakers on the upper block.
   box(55,-9.42,35,.22,7.25,2.6,glass)
   for(let i=38;i<=72;i+=2)box(i,-9.13,.24,.87,7,3.79,ivory)
   for(let i=0;i<3;i++)box(42,2+i*.48,23,1.5,0,.55-i*.16,trim)
-  for(let i=0;i<16;i++)box(8+i*4,1.42,.48,1.24,.05,6.56,'#c18159')
+  for(let i=0;i<16;i++)box(8+i*4,1.42,.48,1.24,.05,6.56,paint(S.laterite,'#c18159'))
   box(38,1.6,62,1.42,6.51,.44,ivory)
-  for(let i=0;i<6;i++)box(73+i*2.6,-5,1.95,6,6.9,.3,'#87928f')
+  for(let i=0;i<6;i++)box(73+i*2.6,-5,1.95,6,6.9,.3,paint(S.metal,'#87928f'))
   return
  }
  // A pitched roof along the two adjoining mapped church wings.

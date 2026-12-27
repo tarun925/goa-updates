@@ -113,7 +113,7 @@ function bank(coast,field){
  return mesh
 }
 
-export function terrain(scene,{water,region},{map,field}){
+export function terrain(scene,{water,region},{map,field},library){
  let detail=1
  const grain={value:1}
  const material=new T.MeshBasicMaterial({map,depthWrite:false})
@@ -131,6 +131,7 @@ export function terrain(scene,{water,region},{map,field}){
    vec2 border=min(vMapUv,1.-vMapUv)*vec2(3072.,4096.);
    diffuseColor.rgb=mix(vec3(.394,.425,.245),diffuseColor.rgb,smoothstep(0.,28.,min(border.x,border.y)));
   `)
+  library?.ground(s)
  }
  const backdrop=new Batch()
  backdrop.cap([[-8000,-8000],[8000,-8000],[8000,8000],[-8000,8000]],-2,'#abb18e')
