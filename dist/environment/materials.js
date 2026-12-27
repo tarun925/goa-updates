@@ -1,3 +1,4 @@
+import {weather} from './weather.js'
 import * as T from '../vendor/three.module.min.js'
 
 // Layer order and metre periods correspond to scripts/materials.py.
@@ -96,8 +97,8 @@ const common=`
  }
 `
 
-export async function library(renderer){
- const [map,cube]=await Promise.all([array(renderer),surroundings()])
+export async function library(renderer,scene,lite){
+ const [map,cube,aging]=await Promise.all([array(renderer),surroundings(),weather(scene,lite)])
  const strength={value:1}
  function bind(s){
   Object.assign(s.uniforms,{finishes:{value:map},strength})
@@ -149,6 +150,7 @@ export async function library(renderer){
    }
    #include <opaque_fragment>
   `)
+  aging.city(s)
  }
  function ground(s){
   bind(s)
@@ -163,6 +165,7 @@ export async function library(renderer){
    vec4 edge=mix(finishAt(metres,10),finishAt(metres,8),beach);
    diffuseColor.rgb*=matte(mix(soil,edge,.85*max(grass,beach)));
   `)
+  aging.ground(s)
  }
  function trunks(material){
   material.onBeforeCompile=s=>{
@@ -178,7 +181,7 @@ export async function library(renderer){
    `)
   }
  }
- return {city,ground,trunks,compressed:!!map.isCompressedArrayTexture,
+ return {city,ground,trunks,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
   set(v){if(Number.isFinite(v))strength.value=T.MathUtils.clamp(v,0,1)},
-  dispose(){map.dispose();cube.dispose();city.dispose()}}
+  dispose(){aging.dispose();map.dispose();cube.dispose();city.dispose()}}
 }

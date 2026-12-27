@@ -17,9 +17,10 @@ export function frame(p,angle=0){
 export const mean=p=>p.reduce(([x,z],[i,j])=>[x+i/p.length,z+j/p.length],[0,0])
 // XY plan coordinates are east and south. World Y is elevation.
 export class Batch{
- v=[];rgb=[];kinds=[]
+ v=[];rgb=[];kinds=[];edges=[]
  tri(a,b,c,t){
   this.v.push(...a,...b,...c)
+  const e=t.edge??0;this.edges.push(e,e,e)
   const id=t.kind??0;this.kinds.push(id,id,id)
   const k=color(t.tone??t);this.rgb.push(...k,...k,...k)
  }
@@ -51,9 +52,10 @@ export class Batch{
   g.setAttribute('position',new T.Float32BufferAttribute(this.v,3))
   g.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3))
   g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
+  g.setAttribute('weatherEdge',new T.Uint16BufferAttribute(this.edges,1))
   g.computeVertexNormals()
   g.computeBoundingSphere()
-  this.v=this.rgb=this.kinds=null
+  this.v=this.rgb=this.kinds=this.edges=null
   return new T.Mesh(g,shared)
  }
 }

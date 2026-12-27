@@ -29,7 +29,7 @@ export async function create(host,data,onLoss){
  }
  try{
   const lite=renderer.capabilities.maxTextureSize<4096||navigator.deviceMemory<=4
-  const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer)])
+  const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer,scene,lite)])
   materials=surfaces
   const ground=terrain(scene,data,surface,materials)
   const sun=new T.DirectionalLight(0xfff2de,1.83)
@@ -41,7 +41,7 @@ export async function create(host,data,onLoss){
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
-  return {dispose,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
+  return {dispose,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
    plants,setFoliage:plants.setDetail,height:ground.height,setGrain:ground.setGrain,
    setTerrain(v){ground.setDetail(v);plants.ground()},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},

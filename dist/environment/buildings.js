@@ -30,14 +30,16 @@ export function style([p,h,name,,,shape,holes=[]]){
 }
 export function shell(b,o){
  const {p,h,name,holes,id,center,sides,type,pitched}=o
- const wall=type==='villa'?['#e0a353','#bd7362','#8eb1aa'].map(t=>paint(S.plaster,t))[id%3]:
+ const finish=type==='villa'?['#e0a353','#bd7362','#8eb1aa'].map(t=>paint(S.plaster,t))[id%3]:
  type==='institution'?trim:plaster[id%plaster.length]
+ const wall={...finish,edge:Math.round(h*100)}
  const roof=tiles[(id>>5)&3]
  if(pitched){
   // Convex hips: construct the two ridge ends inside opposite short edges.
   const shift=sides[0].length>sides[1].length?1:0
   const ring=p.map((_,i)=>p[(i+shift)%4])
   const rise=Math.min(3,h*.28,Math.min(...sides.map(s=>s.length))*.28)
+  wall.edge=Math.round((h-rise)*100)
   b.solid(p,0,h-rise,wall)
   const ends=[0,2].map(i=>{
    const [x,z]=mean([ring[i],ring[i+1]])
@@ -92,7 +94,7 @@ export function detail(b,o,clear){
     }
     if(j&&['apartment','hotel','villa'].includes(type)&&i%2===id%2){
      const span=pitch*.86
-     box(x,.54,span,1.12,y,.17,trim)
+     box(x,.54,span,1.12,y,.17,{...trim,edge:65535})
      for(const dy of [.5,1.12])box(x,1.05,span,.07,y+dy,.065,rail)
      for(let m=-2;m<=2;m++)box(x+m*span*.24,1.05,.055,.055,y,.99+.14,rail)
     }else if((j+i+id)%5===0&&!door&&!villa){
