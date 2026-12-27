@@ -87,35 +87,6 @@ export function city(scene,{region,route},roads){
  }
 }
 
-// Reuse existing artwork until the foliage stage.
-export function trees(scene,{objects,sprites}){
- const cv=document.createElement('canvas');cv.width=800;cv.height=736
- sprites.forEach((s,i)=>cv.getContext('2d').drawImage(s,i%5*160,Math.floor(i/5)*184))
- const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace
- const m=new T.MeshBasicMaterial({map,alphaTest:.46,side:T.DoubleSide})
- const data=objects.filter(o=>o.tree!=null)
- const g=new T.PlaneGeometry(1,1)
- const offsets=new Float32Array(data.length*2)
- m.onBeforeCompile=s=>{
-  s.vertexShader='attribute vec2 tile;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv = (tile + uv) / vec2(5.,4.);')
- }
- g.setAttribute('tile',new T.InstancedBufferAttribute(offsets,2))
- const mesh=new T.InstancedMesh(g,m,data.length)
- const tmp=new T.Object3D()
- function ground(height){
-  data.forEach(({xy:[x,z],h,tree},i)=>{
-   tmp.position.set(x,h*.46+height([x,z]),z)
-   tmp.scale.set(h*1.04,h*1.14,1)
-   tmp.rotation.set(-.66,-.23,0,'YXZ')
-   tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix)
-   offsets.set([tree%5,3-Math.floor(tree/5)],i*2)
-  })
-  mesh.instanceMatrix.needsUpdate=true
-  mesh.computeBoundingSphere()
- }
- scene.add(mesh)
- return ground
-}
 export function traffic(scene,{cars,models}){
  const tmp=new T.Object3D(),color=new T.Color()
  const meshes=['body','cabin','tyre'].map(name=>{
