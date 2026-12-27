@@ -17,7 +17,7 @@ export function frame(p,angle=0){
 export const mean=p=>p.reduce(([x,z],[i,j])=>[x+i/p.length,z+j/p.length],[0,0])
 // XY plan coordinates are east and south. World Y is elevation.
 export class Batch{
- v=[];rgb=[];kinds=[];edges=[];fronts=[]
+ v=[];rgb=[];kinds=[];edges=[];fronts=[];panels=[]
  tri(a,b,c,t){
   this.v.push(...a,...b,...c)
   const e=t.edge??0;this.edges.push(e,e,e)
@@ -26,6 +26,7 @@ export class Batch{
  }
  quad(a,b,c,d,t){this.tri(a,b,c,t);this.tri(a,c,d,t)}
  panel(a,b,y,h,t){
+  if(t.kind===12||h<.55||y===0)this.panels.push([this.v.length/3,t.kind===12?0:h<.55?175:90])
   if(t.bays&&a===t.bays.a&&b===t.bays.b){
    const {count,sign}=t.bays
    this.fronts.push([this.v.length/3,100*sign,100*sign*(count+1)])
@@ -45,6 +46,11 @@ export class Batch{
  }
  box(p,w,d,y,h,t,angle=0,top=t){
   const pt=frame(p,angle),r=[pt(-w/2,-d/2),pt(w/2,-d/2),pt(w/2,d/2),pt(-w/2,d/2)]
+  if(this.contact&&y===0&&h>.1){
+   this.contact.moveTo(...r[0])
+   for(let i=1;i<4;i++)this.contact.lineTo(...r[i])
+   this.contact.closePath()
+  }
   for(let i=0;i<4;i++)this.panel(r[i],r[(i+1)%4],y,h,t)
   this.quad(...r.map(([x,z])=>[x,y+h,z]),top)
  }
@@ -58,6 +64,11 @@ export class Batch{
   g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
   g.setAttribute('weatherEdge',new T.Uint16BufferAttribute(this.edges,1))
   if(shared!==material){
+   // The first two channels interpolate across panes, the third carries
+   // vertex occlusion on low trim, reveals and architectural ledges.
+   const panel=new Uint8Array(this.v.length)
+   for(const [i,w] of this.panels)panel.set([0,0,w,255,0,w,255,255,0,0,0,w,255,255,0,0,255,0],i*3)
+   g.setAttribute('contactPanel',new T.Uint8BufferAttribute(panel,3,true))
    const bays=new Int16Array(this.v.length/3)
    for(const [index,a,b] of this.fronts)bays.set([a,b,b,a,b,a],index)
    g.setAttribute('bayCoord',new T.Int16BufferAttribute(bays,1))

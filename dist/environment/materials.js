@@ -1,3 +1,4 @@
+import {occlusion} from './occlusion.js'
 import {indirect} from './indirect.js'
 import {soften} from './lighting.js'
 import {weather} from './weather.js'
@@ -101,6 +102,7 @@ const common=`
 
 export async function library(renderer,scene,lite){
  const [map,cube,aging,bounce]=await Promise.all([array(renderer),surroundings(),weather(scene,lite),indirect(lite)])
+ const ao=occlusion(lite)
  const strength={value:1}
  function bind(s){
   soften(s)
@@ -155,6 +157,7 @@ export async function library(renderer,scene,lite){
   `)
   aging.city(s)
   bounce.bind(s,'city')
+  ao.bind(s,true)
  }
  function ground(s){
   bind(s)
@@ -171,6 +174,7 @@ export async function library(renderer,scene,lite){
   `)
   aging.ground(s)
   bounce.bind(s,'ground')
+  ao.bind(s,false)
  }
  function trunks(material){
   material.onBeforeCompile=s=>{
@@ -187,7 +191,7 @@ export async function library(renderer,scene,lite){
    bounce.bind(s,'plant',aging.exposure)
   }
  }
- return {city,ground,trunks,setIndirect:bounce.set,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
+ return {city,ground,trunks,ao,setIndirect:bounce.set,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
   set(v){if(Number.isFinite(v))strength.value=T.MathUtils.clamp(v,0,1)},
-  dispose(){bounce.dispose();aging.dispose();map.dispose();cube.dispose();city.dispose()}}
+  dispose(){ao.dispose();bounce.dispose();aging.dispose();map.dispose();cube.dispose();city.dispose()}}
 }

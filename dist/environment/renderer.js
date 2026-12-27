@@ -33,15 +33,16 @@ export async function create(host,data,onLoss){
   const lite=renderer.capabilities.maxTextureSize<4096||navigator.deviceMemory<=4
   const [roads,surface,rows,surfaces]=await Promise.all([roadData(),terrainData(lite),plantingData(),library(renderer,scene,lite)])
   materials=surfaces
+  materials.ao.prepare(data.region,roads,rows)
   const ground=terrain(scene,data,surface,materials)
   light=lighting(scene,renderer,lite)
-  const update=city(scene,data,roads,materials.city),drive=traffic(scene,data)
+  const update=city(scene,data,roads,materials.city,materials.ao),drive=traffic(scene,data,materials.ao)
   const plants=foliage(scene,rows,ground.height,materials)
   const showVenues=venues(scene,data.activities,materials.city)
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
-  return {dispose,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
+  return {dispose,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
    plants,setFoliage:plants.setDetail,height:ground.height,setGrain:ground.setGrain,
    setTerrain(v){ground.setDetail(v);plants.ground()},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},
@@ -84,6 +85,7 @@ export async function create(host,data,onLoss){
     const pending=update(cam,frustum,amount*scale)
     light.update(camera,cam,k,scale)
     plants.update(cam,frustum,camera,scale,light.reach)
+    materials.ao.update(cam)
     drive(clock,cam)
     renderer.render(scene,camera)
     if(failed||gl.isContextLost())throw Error('3D rendering unavailable')

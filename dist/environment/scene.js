@@ -1,3 +1,4 @@
+import {vehicleContacts} from './occlusion.js'
 import {S,paint} from './materials.js'
 import * as T from '../vendor/three.module.min.js'
 import {Batch,edge} from './mesh.js'
@@ -34,7 +35,7 @@ function clearance(region){
   return true
  }
 }
-export function city(scene,{region,route},roads,shared){
+export function city(scene,{region,route},roads,shared,ao){
  const tiles=new Map()
  function cell([x,z]){
   const i=Math.floor(x/128),j=Math.floor(z/128),key=i*10000+j
@@ -84,13 +85,16 @@ export function city(scene,{region,route},roads,shared){
     if(!quota){pending=true;continue}
     quota--
     const b=new Batch()
+    if(ao)b.contact=new Path2D()
     for(const o of t.houses)detail(b,o,clear)
+    t.foot=b.contact
     t.details=b.finish(shared);t.details.castShadow=t.details.receiveShadow=true;scene.add(t.details)
    }
    if(t.details){
+    if(near!==t.contactActive){ao?.detail(t,near?t.foot:null);t.contactActive=near}
     t.details.visible=near
     if(distance>630){
-     scene.remove(t.details);t.details.geometry.dispose();t.details=null
+     scene.remove(t.details);t.details.geometry.dispose();t.details=null;t.foot=null
     }
    }
   }
@@ -98,7 +102,9 @@ export function city(scene,{region,route},roads,shared){
  }
 }
 
-export function traffic(scene,{cars,models}){
+export function traffic(scene,{cars,models},ao){
+ const contact=vehicleContacts(scene,cars.length)
+ const radius=Math.max(...models.tyre.vertices.map(v=>-v[1]))
  const tmp=new T.Object3D(),color=new T.Color()
  const meshes=['body','cabin','tyre'].map(name=>{
   const {vertices,faces}=models[name],v=[]
@@ -113,6 +119,9 @@ export function traffic(scene,{cars,models}){
  })
  return (clock,cam)=>{
   for(const m of meshes)m.count=0
+  contact.material.opacity=ao.level.value
+  contact.visible=ao.level.value>0
+  contact.count=0
   for(const car of cars){
    car.update(clock)
    const [x,z]=car.xy,a=car.angle
@@ -121,10 +130,12 @@ export function traffic(scene,{cars,models}){
     tmp.position.set(x+u*Math.cos(a)-v*Math.sin(a),y,z+u*Math.sin(a)+v*Math.cos(a))
     tmp.rotation.y=-a;tmp.updateMatrix();m.setMatrixAt(m.count++,tmp.matrix)
    }
+   if(contact.visible&&Math.hypot(cam.x-x,cam.y-z)<245)put(contact,0,.002,0)
    meshes[0].setColorAt(meshes[0].count,color.set(car.tone))
    put(meshes[0],0,.79,0);put(meshes[1],-.14,1.43,0)
-   for(const u of [-1.39,1.39])for(const v of [-.89,.89])put(meshes[2],u,.38,v)
+   for(const u of [-1.39,1.39])for(const v of [-.89,.89])put(meshes[2],u,radius,v)
   }
+  contact.instanceMatrix.needsUpdate=true
   for(const m of meshes){
    m.instanceMatrix.needsUpdate=true
    if(m.instanceColor)m.instanceColor.needsUpdate=true
