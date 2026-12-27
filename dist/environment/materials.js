@@ -1,3 +1,4 @@
+import {leafLight} from './transmission.js'
 import {occlusion} from './occlusion.js'
 import {indirect} from './indirect.js'
 import {soften} from './lighting.js'
@@ -176,6 +177,7 @@ export async function library(renderer,scene,lite){
   bounce.bind(s,'ground')
   ao.bind(s,false)
  }
+ const leaves=leafLight(lite)
  function trunks(material){
   material.onBeforeCompile=s=>{
    bind(s)
@@ -189,9 +191,10 @@ export async function library(renderer,scene,lite){
     if(stemUV.z>.5)diffuseColor.rgb*=matte(finishAt(stemUV.xy,11));
    `)
    bounce.bind(s,'plant',aging.exposure)
+   leaves.bind(s)
   }
  }
- return {city,ground,trunks,ao,setIndirect:bounce.set,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
+ return {city,ground,trunks,ao,setTranslucency:leaves.set,setIndirect:bounce.set,setWeathering:aging.set,compressed:!!map.isCompressedArrayTexture,
   set(v){if(Number.isFinite(v))strength.value=T.MathUtils.clamp(v,0,1)},
   dispose(){ao.dispose();bounce.dispose();aging.dispose();map.dispose();cube.dispose();city.dispose()}}
 }

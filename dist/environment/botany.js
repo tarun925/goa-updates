@@ -9,7 +9,12 @@ export function atlas(){
  const canvas=document.createElement('canvas'),r=random(14813)
  canvas.width=canvas.height=1024
  const g=canvas.getContext('2d')
+ // Pack a vein mask into the redundant blue channel of the greyscale atlas.
+ const veins=document.createElement('canvas')
+ veins.width=veins.height=1024
+ const ink=veins.getContext('2d')
  for(let tile=0;tile<16;tile++){
+  ink.setTransform(1,0,0,1,tile%4*256+5,Math.floor(tile/4)*256+5)
   g.save()
   g.translate(tile%4*256+5,Math.floor(tile/4)*256+5)
   g.beginPath();g.rect(0,0,246,246);g.clip()
@@ -22,6 +27,10 @@ export function atlas(){
     g.quadraticCurveTo(x+dx*.48+nx*a,y+dy*.48+ny*a,s>0?u:x,s>0?v:y)
    }
    g.fill()
+   ink.lineWidth=tile<4&&y<0?4:Math.max(.7,w*.135)
+   ink.beginPath();ink.moveTo(x,y)
+   ink.quadraticCurveTo(x+dx*.48+nx*b,y+dy*.48+ny*b,u,v)
+   ink.stroke()
   }
   if(tile<4){
    // Pinnate fronds. Each side has independent leaflet gaps and droop.
@@ -71,6 +80,9 @@ export function atlas(){
   }
   g.restore()
  }
+ const pixels=g.getImageData(0,0,1024,1024),mask=ink.getImageData(0,0,1024,1024).data
+ for(let i=2;i<pixels.data.length;i+=4)pixels.data[i]=mask[i+1]
+ g.putImageData(pixels,0,0)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace
  return map
