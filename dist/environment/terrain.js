@@ -86,6 +86,7 @@ export function patch(field,x,z,fine,detail){
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(indices)
+ g.computeVertexNormals()
  return g
 }
 
@@ -116,7 +117,7 @@ function bank(coast,field){
 export function terrain(scene,{water,region},{map,field},library){
  let detail=1
  const grain={value:1}
- const material=new T.MeshBasicMaterial({map,depthWrite:false})
+ const material=new T.MeshLambertMaterial({map,depthWrite:false})
  // Small-scale grain stays in world space and fades at subpixel scales.
  material.onBeforeCompile=s=>{
   s.uniforms.grain=grain
@@ -148,7 +149,7 @@ export function terrain(scene,{water,region},{map,field},library){
  const shoreUV=[],p=river.geometry.attributes.position
  for(let i=0;i<p.count;i++)shoreUV.push((p.getX(i)-X+.5)/W,1-(p.getZ(i)-Z+.5)/H)
  river.geometry.setAttribute('uv',new T.Float32BufferAttribute(shoreUV,2))
- river.material=new T.MeshBasicMaterial({map,side:T.DoubleSide,depthWrite:false,depthTest:false})
+ river.material=new T.MeshLambertMaterial({map,side:T.DoubleSide,depthWrite:false,depthTest:false})
  river.material.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
@@ -156,6 +157,7 @@ export function terrain(scene,{water,region},{map,field},library){
    diffuseColor.rgb=mix(vec3(.093,.323,.366),diffuseColor.rgb,smoothstep(0.,28.,min(border.x,border.y)));
   `)
  }
+ river.receiveShadow=true
  river.renderOrder=-9
  scene.add(river,bank(region.coast,field))
  const tiles=[],flat=[],coords=[]
@@ -175,7 +177,9 @@ export function terrain(scene,{water,region},{map,field},library){
  const plane=new T.BufferGeometry()
  plane.setAttribute('position',new T.Float32BufferAttribute(flat,3))
  plane.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+ plane.computeVertexNormals()
  const city=new T.Mesh(plane,material)
+ city.receiveShadow=true
  city.renderOrder=-10
  scene.add(city)
  function remove(t){
@@ -193,7 +197,7 @@ export function terrain(scene,{water,region},{map,field},library){
    if(!t.mesh||fine!==t.fine){
     remove(t)
     t.mesh=new T.Mesh(patch(field,t.x,t.z,fine,detail),material)
-    t.mesh.renderOrder=-10;t.fine=fine
+    t.mesh.receiveShadow=true;t.mesh.renderOrder=-10;t.fine=fine
     scene.add(t.mesh)
    }
    t.mesh.visible=true

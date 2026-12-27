@@ -191,5 +191,6 @@ export function model(kind,level,seed){
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(indices)
+ g.computeVertexNormals()
  return g
 }

@@ -59,6 +59,22 @@ async function run(){
     console.log(sample)
     assert(sample.webgl&&sample.metres===423&&sample.message.includes('Slow down'))
     await page.screenshot({path:out+'/ride.png'})
+    if(process.env.LIGHTING){
+     for(const light of ['day','afternoon','sunset']){
+      const state=await page.evaluate(async light=>{
+       environment.setLighting(light)
+       rideTo(375)
+       await new Promise(requestAnimationFrame)
+       const b=banner.getBoundingClientRect()
+       const visible=banner.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+       return [metres,banner.innerText,!!environment,visible,getComputedStyle(banner).opacity]
+      },light)
+      console.log(light,state)
+      assert(state[0]===375&&state[1].includes('Slow down')&&state[2]&&state[3]&&state[4]==='1')
+      await page.screenshot({path:out+'/ride-'+light+'.png'})
+     }
+     await page.evaluate(()=>environment.setLighting('day'))
+    }
     await page.setViewportSize({width:1440,height:900})
     await page.evaluate(()=>{switchView(false);center(at(0),1.6)})
     await page.waitForTimeout(700)

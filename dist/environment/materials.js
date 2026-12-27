@@ -1,3 +1,4 @@
+import {soften} from './lighting.js'
 import {weather} from './weather.js'
 import * as T from '../vendor/three.module.min.js'
 
@@ -101,6 +102,7 @@ export async function library(renderer,scene,lite){
  const [map,cube,aging]=await Promise.all([array(renderer),surroundings(),weather(scene,lite)])
  const strength={value:1}
  function bind(s){
+  soften(s)
   Object.assign(s.uniforms,{finishes:{value:map},strength})
   s.fragmentShader=common+s.fragmentShader
  }

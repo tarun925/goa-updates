@@ -48,6 +48,9 @@ export function city(scene,{region,route},roads,shared){
   if(kind===0||kind===5)b.cap(p,h,tone,holes)
   else b.solid(p,-.04,h+.04,tone,tone,holes)
  }
+ // Pavements, stripes and roads are receivers only. Avoid rasterising
+ // coplanar surfaces into the light depth map without splitting the batches.
+ for(const t of tiles.values())t.streetVertices=t.batch.v.length/3
  for(const data of region.houses){
   const o=style(data),t=cell(o.center)
   t.houses.push(o);shell(t.batch,o)
@@ -60,6 +63,13 @@ export function city(scene,{region,route},roads,shared){
  const cells=[...tiles.values()],clear=clearance(region)
  for(const t of cells){
   const mesh=t.batch.finish(shared)
+  const start=t.streetVertices||0
+  mesh.receiveShadow=true
+  mesh.castShadow=start<mesh.geometry.attributes.position.count
+  if(start&&mesh.castShadow){
+   mesh.onBeforeShadow=()=>mesh.geometry.setDrawRange(start,Infinity)
+   mesh.onAfterShadow=()=>mesh.geometry.setDrawRange(0,Infinity)
+  }
   scene.add(mesh);delete t.batch
   t.priority=route.some(([x,z])=>Math.hypot(t.x-x,t.z-z)<140)
  }
@@ -75,7 +85,7 @@ export function city(scene,{region,route},roads,shared){
     quota--
     const b=new Batch()
     for(const o of t.houses)detail(b,o,clear)
-    t.details=b.finish(shared);scene.add(t.details)
+    t.details=b.finish(shared);t.details.castShadow=t.details.receiveShadow=true;scene.add(t.details)
    }
    if(t.details){
     t.details.visible=near
@@ -99,7 +109,7 @@ export function traffic(scene,{cars,models}){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals()
   const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,color:name==='body'?0xffffff:name==='cabin'?0x334856:0x282c2e}),cars.length*(name==='tyre'?4:1))
-  mesh.frustumCulled=false;scene.add(mesh);return mesh
+  mesh.frustumCulled=false;mesh.receiveShadow=mesh.castShadow=true;scene.add(mesh);return mesh
  })
  return (clock,cam)=>{
   for(const m of meshes)m.count=0
@@ -136,6 +146,6 @@ export function venues(scene,activities,shared){
   }
  }
  const mesh=b.finish(shared)
- scene.add(mesh)
+ mesh.receiveShadow=mesh.castShadow=true;scene.add(mesh)
  return visible=>mesh.visible=visible
 }

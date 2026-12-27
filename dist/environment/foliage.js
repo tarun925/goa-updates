@@ -9,8 +9,9 @@ export async function plantingData(){
 
 // Reuse GPU buffers by species, model variant and distance. No scene nodes per tree.
 export function foliage(scene,rows,height,library){
- const material=new T.MeshBasicMaterial({map:atlas(),vertexColors:true,side:T.DoubleSide,alphaTest:.31})
+ const material=new T.MeshLambertMaterial({map:atlas(),emissive:0x080a04,vertexColors:true,side:T.DoubleSide,alphaTest:.31})
  library?.trunks(material)
+ const expanded=new T.Box3()
  const cells=new Map(),batches=new Map(),stats={}
  const m=new T.Matrix4(),color=new T.Color(),ball=new T.Sphere()
  // Soft contact directly under roots. Keep it below road grade and fade
@@ -40,10 +41,10 @@ export function foliage(scene,rows,height,library){
  for(const t of cells.values())t.box.expandByScalar(22)
  function batch(kind,lod,variant){
   const id=kind*6+lod*2+variant
-  if(!batches.has(id))batches.set(id,{geometry:model(kind,lod,variant),list:[]})
+  if(!batches.has(id))batches.set(id,{lod,kind,geometry:model(kind,lod,variant),list:[]})
   return batches.get(id)
  }
- function update(cam,frustum,camera,scale){
+ function update(cam,frustum,camera,scale,reach=0){
   for(const b of batches.values())b.list.length=0
   const perspective=camera.isPerspectiveCamera
   const cx=perspective?camera.position.x:cam.x,cz=perspective?camera.position.z:cam.y
@@ -54,14 +55,14 @@ export function foliage(scene,rows,height,library){
   contact.count=0
   stats.near=stats.mid=stats.far=stats.calls=0
   for(const cell of cells.values()){
-   if(!frustum.intersectsBox(cell.box))continue
+   if(!frustum.intersectsBox(expanded.copy(cell.box).expandByScalar(reach)))continue
    for(const t of cell.items){
     const {x,z,y,h,kind,rank}=t
     const dx=x-cx,dz=z-cz,d=Math.sqrt(dx*dx+dz*dz)
     const pixels=perspective?h*520/Math.hypot(d,eye.y-y):h*zoom*.82
     if(kind>=6&&(d>205*quality||pixels<1.5||rank>quality))continue
     if(d>1100||pixels<1.4||rank>.28+.72*amount)continue
-    ball.center.set(x,y+h*.52,z);ball.radius=h*.84+1
+    ball.center.set(x,y+h*.52,z);ball.radius=h*.84+1+(kind<6&&d<350?reach:0)
     if(!frustum.intersectsSphere(ball))continue
     const near=d<64*quality&&pixels>(kind<6?38:3)
     const mid=d<270*quality&&pixels>10
@@ -86,6 +87,8 @@ export function foliage(scene,rows,height,library){
     if(b.mesh){scene.remove(b.mesh);b.mesh.dispose()}
     b.mesh=new T.InstancedMesh(b.geometry,material,Math.max(32,2**Math.ceil(Math.log2(n))))
     b.mesh.frustumCulled=false
+    b.mesh.castShadow=b.lod>0&&b.kind<6
+    b.mesh.receiveShadow=true
     b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     scene.add(b.mesh)
    }
