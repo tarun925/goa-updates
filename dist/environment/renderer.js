@@ -52,7 +52,7 @@ export async function create(host,data,onLoss){
   host.before(canvas)
   canvas.addEventListener('webglcontextlost',onLoss,{once:true})
   let width,height,amount=1,slow=0,last=0,scale=1
-  return {dispose,setWind:breeze.set,setAtmosphere:air.set,setShafts:air.setShafts,setWater:ocean.set,setReflections:ocean.setReflections,setTranslucency:materials.setTranslucency,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
+  return {dispose,setAerial:air.setAerial,setBloom:light.setBloom,setWind:breeze.set,setAtmosphere:air.set,setShafts:air.setShafts,setWater:ocean.set,setReflections:ocean.setReflections,setTranslucency:materials.setTranslucency,setAO:materials.ao.set,setIndirect:materials.setIndirect,setLighting:light.set,setShadows:light.setShadows,setWeathering:materials.setWeathering,setMaterials:materials.set,compressed:materials.compressed,get camera(){return camera},stats:renderer.info.render,
    plants,setFoliage:plants.setDetail,height:ground.height,setGrain:ground.setGrain,
    setTerrain(v){ground.setDetail(v);plants.ground()},
    setDetail(v){amount=Math.min(1,Math.max(0,v))},

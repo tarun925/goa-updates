@@ -2,6 +2,10 @@
 
 Mobile tourist map prototype for the Panaji shoreline. No API keys, backend, build step or paid feed.
 
+## 3D environment
+
+Three.js renders the mapped pilot with local assets, adaptive detail and a Canvas fallback. The [final visual audit](docs/stage13/README.md) includes the five original-to-final comparisons, development controls, checks and performance limitations. The original renderer can also be selected with `?renderer=canvas`.
+
 ## Ride preview
 
 Open in portrait. Tap **Preview ride** for the accelerated 2.15 km Miramar → Campal → Santa Inez journey. The ride slows on approach to hazards, stays on the main road at Kala Academy and zooms in for the arrival at Santa Inez. Tap the speed control to cycle between 1×, 1.5× and 2×. Pause and swipe up or down on the map or drag the distance slider to present at your own pace. Tap a warning or landmark for details. The location menu switches the visitor's position. Layers changes between a tilted perspective and an overhead plan.

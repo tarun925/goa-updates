@@ -165,7 +165,13 @@ let alerts=places.filter(o=>o.simulated).sort((a,b)=>a.m-b.m)
 function follow(p){
  const academy=destination?0:zone(metres,1580,1660,185,128)
  const arrival=ease((metres-total+140)/140)
- const ahead=at(metres+25)
+ // Symmetric route-space smoothing avoids lag after pause, scrub or speed changes.
+ const cameraPoint=m=>{
+  const a=at(m-6),b=at(m),c=at(m+6)
+  return b.map((v,i)=>(a[i]+4*v+c[i])/6)
+ }
+ const ahead=cameraPoint(metres+25)
+ if(metres>6&&metres<total-6)p=cameraPoint(metres)
  const x=p[0]+(ahead[0]-p[0])*.42-25*academy+14*arrival
  const y=p[1]+(ahead[1]-p[1])*.42-29*academy+6*arrival
  center([x,y],cam.three?1.75+.52*academy+1.08*arrival:1.2)

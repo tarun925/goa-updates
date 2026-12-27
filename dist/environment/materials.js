@@ -52,6 +52,7 @@ async function array(renderer){
  }
  map.wrapT=map.wrapS=T.RepeatWrapping
  map.minFilter=T.LinearMipmapLinearFilter
+ map.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),2)
  map.magFilter=T.LinearFilter
  map.needsUpdate=true
  return map
@@ -135,7 +136,15 @@ export async function library(renderer,scene,lite,air){
   `+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec4 finishSample=surfaceAt(localMetres,layerId);
-   diffuseColor.rgb*=mix(1.,finishSample.a/.67,strength);
+   // Vary turf inside the existing island only. Break up the uniform surface.
+   if(layerId==10){
+    float radius=length(localMetres-vec2(10.8,.34));
+    float bed=1.-smoothstep(4.,5.6,radius)+1.-smoothstep(.63,1.35,abs(radius-12.5));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.69,.47),bed);
+   }
+   float coverage=max(length(dFdx(localMetres)),length(dFdy(localMetres)));
+   float resolved=1.-smoothstep(.22,1.7,coverage);
+   diffuseColor.rgb*=mix(1.,finishSample.a/.67,strength*(.44+.56*resolved));
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    roughnessFactor=mix(1.,max(layerId==12?.24:.36,finishSample.b),strength);
@@ -144,7 +153,7 @@ export async function library(renderer,scene,lite,air){
    metalnessFactor=strength*(layerId==14?.82:0.);
   `).replace('#include <normal_fragment_maps>',`
    #include <normal_fragment_maps>
-   vec2 tilt=(finishSample.rg*2.-1.)*strength*(layerId==12?.06:1.);
+   vec2 tilt=(finishSample.rg*2.-1.)*strength*resolved*(layerId==12?.06:1.);
    normal=normalize(normal+mat3(viewMatrix)*(axisU*tilt.x+axisV*tilt.y));
   `).replace('#include <opaque_fragment>',`
    if(layerId==12||layerId==14){

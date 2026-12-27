@@ -41,6 +41,8 @@ const surface=`
   float breaker=(1.-smoothstep(1.,18.,d))*(1.-smoothstep(.45,2.6,footprint));
   vec2 slope=swell.xy*.22+rot*chop.xy*.27+fine.xy*.17;
   slope.x+=.052*cos(phase)*breaker*coast;
+  // At grazing angles subpixel ripples otherwise produce glitter at the horizon.
+  slope*=1.-.78*smoothstep(.69,4.,footprint);
   vec3 N=normalize(vec3(slope.x,1.,slope.y));
   vec3 V=isOrthographic?inverseTransformDirection(vec3(0.,0.,1.),viewMatrix):normalize(cameraPosition-estuaryPoint);
   vec3 R=reflect(-V,N);
@@ -69,9 +71,11 @@ const surface=`
   vec3 result=mix(body,sky,fresnel)+beam*sparkle*.42/(1.+footprint*2.);
   float surge=wash(p);
   float froth=chop.b+fine.b*.6+swell.b*.45;
-  float rim=1.-smoothstep(.08,.85+surge*1.55+footprint*.32,d);
+  float edgeWidth=.77+surge*1.83+.33*sin(p.y*.43+swell.b)+.41*flow.b;
+  float rim=1.-smoothstep(.08,edgeWidth+min(footprint,1.)*.32,d);
   float rollers=smoothstep(.81,1.,sin(phase))*breaker;
   float foam=clamp(rim*(.65+froth*1.8)+rollers*(.23+froth),0.,1.);
+  foam*=1.-smoothstep(1.,6.,footprint);
   return mix(result,vec3(.71,.77,.69)*(.68+.32*sun),foam*(.14+.69*beach));
  }
 `
@@ -89,11 +93,19 @@ export async function waterSystem(renderer,scene,light,lite,coast,breeze){
   Object.assign(shader.uniforms,uniforms)
   shader.fragmentShader=common+'\n'+shader.fragmentShader
   if(ground){
+   shader.fragmentShader='uniform sampler2D waveMap;\n'+shader.fragmentShader
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 strand=vMapUv*vec2(3072.,-4096.)+vec2(-768.5,1919.5);
     vec2 tide=shoreAt(strand);
     float wet=smoothstep(.05,.6,tide.y)*(1.-smoothstep(1.,6.+wash(strand)*3.,abs(tide.x)));
-    outgoingLight=mix(outgoingLight,outgoingLight*vec3(.59,.64,.67)+vec3(.017,.024,.026),wet*waterLevel);
+    // Low rippled windrows and intermittent damp patches follow mapped sand.
+    vec3 sandNoise=texture2D(waveMap,strand/73.).rgb-.5;
+    float sand=smoothstep(.1,.62,tide.y)*waterLevel;
+    float lines=sin(strand.x*2.15+strand.y*.39+sandNoise.g*1.65);
+    float crisp=1.-smoothstep(.08,.75,length(fwidth(strand)));
+    outgoingLight*=1.+sand*(sandNoise.b*.18+crisp*.042*lines);
+    wet=clamp(wet*(1.+.56*sandNoise.r),0.,1.);
+    outgoingLight=mix(outgoingLight,outgoingLight*vec3(.54,.60,.63)+vec3(.017,.024,.026),wet*waterLevel);
     #include <opaque_fragment>`)
    return
   }

@@ -67,7 +67,7 @@ export function shell(b,o){
   b.solid(p,0,h,wall,name.includes('Inez Church')?roof:['#c5bcab','#b9b6a9','#d6cfbd'][id%3],holes)
   for(const s of sides)if(s.length>1)b.panel(s.point(0,.02),s.point(s.length,.02),h-.26,.26,trim)
  }
- if(name==='Kala Mandir')landmark(b,'academy')
+ if(name==='Kala Mandir')landmark(b,'academy',p)
  if(name.includes('Inez Church')&&p.length===6)landmark(b,'church')
 }
 export function detail(b,o,clear){
@@ -141,7 +141,14 @@ export function detail(b,o,clear){
   const pt=[center[0]+x,center[1]+z]
   return inside(pt,p)&&!holes.some(r=>inside(pt,r))
  })){
-  b.cylinder(center,.83,h,1.53,'#465459')
+  b.cylinder(center,.94,h,.13,'#978d80')
+  b.cylinder(center,.83,h+.13,1.40,'#465459')
+  if(Math.hypot(center[0]-123,center[1]+574)<140){
+   // Ribbed tanks and short supply risers on the Campal roof decks.
+   for(let i=0;i<4;i++)b.cylinder(center,.854,h+.32+i*.32,.055,'#35474b')
+   b.cylinder([center[0]+.93,center[1]],.065,h,1.34,'#acae9c')
+   b.cylinder(center,.36,h+1.66,.1,'#526061')
+  }
   b.cylinder(center,.9,h+1.53,.13,'#29383a')
  }
 }

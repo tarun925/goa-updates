@@ -10,6 +10,7 @@ export async function plantingData(){
 // Reuse GPU buffers by species, model variant and distance. No scene nodes per tree.
 export function foliage(scene,rows,height,library,breeze){
  const material=new T.MeshLambertMaterial({map:atlas(),emissive:0x080a04,vertexColors:true,side:T.DoubleSide,alphaTest:.31})
+ material.alphaToCoverage=true
  library?.trunks(material)
  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:material.map,alphaTest:material.alphaTest,side:T.DoubleSide})
  breeze?.bind(material)
@@ -29,13 +30,19 @@ export function foliage(scene,rows,height,library,breeze){
   new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false}),4096)
  contact.frustumCulled=false;contact.count=0;scene.add(contact)
  let amount=1
- for(const [x,z,h,kind,source,blocked] of rows){
+ // Illustrative low beds, inset well inside the mapped Miramar median.
+ const seed=random(13049),beds=[]
+ for(let j=0;j<112;j++){
+  const theta=j*2.39996,r=j<30?Math.sqrt(j/30)*4.8:11.7+seed()*1.65
+  beds.push([10.8+r*Math.cos(theta),-.34+r*Math.sin(theta),.39+seed()*.44,6+(j%3===0?1:0),1])
+ }
+ for(const [x,z,h,kind,source,blocked] of rows.concat(beds)){
   if(blocked)continue
   const key=Math.floor(x/64)*10000+Math.floor(z/64)
   if(!cells.has(key))cells.set(key,{items:[],box:new T.Box3()})
   const cell=cells.get(key)
   const r=random(Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663))
-  const a=r()*Math.PI*2,s=h*(.77+.39*r()),y=height([x,z])
+  const a=r()*Math.PI*2,s=h*(.77+.39*r()),y=height([x,z])+(Math.hypot(x-10.8,z+.34)<14?.1:0)
   const width=kind>5?Math.min(s,kind===8?.46:1):s
   cell.items.push({x,z,y,h,kind,variant:r()<.5?0:1,cos:Math.cos(a)*width,sin:Math.sin(a)*width,
    green:.77+.28*r(),red:.77+.31*r(),blue:.72+.36*r(),rank:source?r():0})
@@ -75,7 +82,7 @@ export function foliage(scene,rows,height,library,breeze){
      contact.setMatrixAt(contact.count++,m)
     }
     const lod=near?2:mid||kind>=6?1:0
-    batch(kind,lod,lod===2?t.variant:0).list.push(t)
+    batch(kind,lod,lod===2||lod===1&&kind<2?t.variant:0).list.push(t)
     if(lod===2)stats.near++
     else if(lod===1)stats.mid++
     else stats.far++

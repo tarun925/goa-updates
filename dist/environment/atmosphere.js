@@ -21,7 +21,16 @@ const scatter=`
   float seaAir=AIR_WATER*(1.-exp(-pathAir*.0032))*.13*column;
   vec3 tintAir=mix(airHorizon,vec3(1.,.69,.43),warmAir*(.19+.35*glowAir));
   tintAir*=.74+.16*glowAir;
-  outgoingLight=mix(outgoingLight,tintAir,(fogAir+seaAir)*airStrength);
+  // Apply depth compression before AgX in linear light. An elevated camera
+  // subtracts the distance to its focus, keeping nearby asphalt crisp.
+  float aerial=aerialLevel*airStrength*smoothstep(46.,490.,ahead);
+  float grey=dot(outgoingLight,vec3(.2126,.7152,.0722));
+  vec3 graded=mix(outgoingLight,vec3(grey),.29*aerial);
+  float haze=(fogAir+seaAir)*airStrength;
+  float horizon=smoothstep(260.,1140.,ahead)*aerial;
+  tintAir=mix(tintAir,airHorizon,horizon);
+  haze=mix(haze,1.,(1.-(1.-.18*aerial)*(1.-.88*horizon)));
+  outgoingLight=mix(graded,tintAir,haze);
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined(AIR_SEA)
    // A single filtered visibility probe within the lower canopy. Changes
    // in sun direction and actual frond occlusion shape the highlight.
@@ -42,13 +51,14 @@ const scatter=`
 
 export function atmosphere(light,lite){
  const airStrength={value:1},airShafts={value:lite?.45:.85},airFocus={value:0}
- const shared={airStrength,airShafts,airFocus,airShadow:{value:light.shadowMatrix},
+ const aerialLevel={value:1}
+ const shared={aerialLevel,airStrength,airShafts,airFocus,airShadow:{value:light.shadowMatrix},
   airSun:light.sky.sunDir,airHorizon:light.sky.horizon}
  light.sky.airStrength=airStrength
  function bind(shader,sea=false){
   Object.assign(shader.uniforms,shared)
   shader.fragmentShader=`
-   uniform float airStrength,airShafts,airFocus;
+   uniform float aerialLevel,airStrength,airShafts,airFocus;
    uniform vec3 airSun,airHorizon;
    uniform mat4 airShadow;
    #define AIR_WATER ${sea?'1.':'0.'}
@@ -56,7 +66,7 @@ export function atmosphere(light,lite){
   `+shader.fragmentShader.replace('#include <opaque_fragment>',scatter+'\n#include <opaque_fragment>')
  }
  const setter=u=>v=>{if(Number.isFinite(v))u.value=T.MathUtils.clamp(v,0,1)}
- return {bind,set:setter(airStrength),setShafts:setter(airShafts),
+ return {bind,setAerial:setter(aerialLevel),set:setter(airStrength),setShafts:setter(airShafts),
   update(camera){
    const h=camera.position.y,down=camera.matrixWorldInverse.elements[6]
    airFocus.value=down>.05?h/down*(camera.isOrthographicCamera?1:T.MathUtils.smoothstep(h,25,130)):0
