@@ -49,9 +49,11 @@ function speedAt(m){
 }
 let W,H,X,Y,F,k,s,c,tilt,cosT,sinT,cam={x:-16,y:-28,zoom:1,angle:.23,three:true},frame=0
 function size(){W=canvas.clientWidth;H=canvas.clientHeight;let d=Math.min(devicePixelRatio,2);canvas.width=W*d;canvas.height=H*d;g.setTransform(d,0,0,d,0,0)}
+function mapScale(zoom){return Math.min(W/480,H/790)*zoom}
 function project([x,y],h=0){
  x-=cam.x;y-=cam.y
- const f=x*s-y*c,r=x*c+y*s,sc=k*F/Math.max(.12*F,F+(f*sinT-h*cosT)*k)
+ const f=x*s-y*c,r=x*c+y*s
+ const sc=touring?k*F/Math.max(.12*F,F+(f*sinT-h*cosT)*k):k
  return [X+r*sc,Y-(f*cosT+h*sinT)*sc,sc,f]
 }
 let seed=2468
@@ -486,12 +488,16 @@ const roadBounds=region.roads.map(([w,p,lanes,surface,oneway])=>{
  let x=0,y=0,r=0
  for(const pt of p){x+=pt[0]/p.length;y+=pt[1]/p.length}
  for(const pt of p)r=Math.max(r,dist(pt,[x,y]))
- return {w,p,x,y,r:r+w+3,lanes,surface,oneway}
+ const offsets=[0]
+ for(let i=1;i<p.length;i++)offsets.push(offsets[i-1]+dist(p[i-1],p[i]))
+ return {w,p,x,y,r:r+w+3,lanes,surface,oneway,offsets}
 })
 // Reject distant objects against the side planes before allocating a projection.
 function inView(x,y,r){
  x-=cam.x;y-=cam.y
  const depth=x*s-y*c
+ if(!touring)return Math.abs(x*c+y*s)<r+(W*.53+12)/k &&
+   depth+r>(Y-H)/(k*cosT)&&depth-r<Y/(k*cosT)
  return depth+r> -F/k && Math.abs(x*c+y*s)<r+(W*.53+12)*(1/k+(depth+r)*sinT/F)
 }
 // A local procedural ground texture, sampled in world space to avoid sliding
@@ -521,6 +527,11 @@ const terrain=groundTexture()
 function ground(){
  const u=cam.x*c+cam.y*s,v=cam.y*c-cam.x*s
  const span=4200,unit=terrain.width/span
+ if(!touring){
+  g.drawImage(terrain,(u+1750-X/k)*unit,(v+2330-Y/(k*cosT))*unit,
+    W*unit/k,H*unit/(k*cosT),0,0,W,H)
+  return
+ }
  for(let i=0;i<H;i+=3){
    const q=Y-i-1.5,depth=q*F/(k*(cosT*F-q*sinT))
    const scale=k*F/(F+depth*k*sinT)
@@ -569,7 +580,7 @@ function beachDetail(p){
 }
 function roadSurface(){
  const segments=[]
- for(const {w,p,x,y,r,lanes,surface,oneway} of roadBounds){
+ for(const {w,p,x,y,r,lanes,surface,oneway,offsets} of roadBounds){
   if(!inView(x,y,r))continue
   const color=surface==='dirt'||surface==='unpaved'?'#ac9476':surface==='paving_stones'?'#b5aca0':w<3?'#c6b99e':w<5?'#93928c':w<7?'#7e807c':'#595f60'
   for(let i=1;i<p.length;i++){
@@ -582,14 +593,14 @@ function roadSurface(){
     const shift=(pt,z)=>project([pt[0]+nx*z,pt[1]+ny*z])
     const strip=(z)=>[shift(a,-z),shift(a,z),shift(b,z),shift(b,-z)]
     const scale=(u[2]+v[2])*.5
-    segments.push({u,v,w,lanes,oneway,scale,color,strip})
+    segments.push({u,v,w,lanes,oneway,scale,color,strip,len,offset:offsets[i-1]})
     if(w>=4){
      poly(strip(w/2+1.55),'#706c63')
      stroke([u,v],'#b4ad9e',(w+2.5)*scale*.88)
     }
   }
  }
- for(const {u,v,w,lanes,oneway,scale,color,strip} of segments){
+ for(const {u,v,w,lanes,oneway,scale,color,strip,len,offset} of segments){
    const q=strip(w/2)
    stroke([u,v],color,w*scale*.8)
    poly(q,color)
@@ -598,9 +609,11 @@ function roadSurface(){
    stroke([a,d],'#eee5cdba',Math.max(.45,.19*scale))
    stroke([b,c],'#eee5cdba',Math.max(.45,.19*scale))
    if(lanes>1){
-     g.setLineDash([3*scale,4.5*scale])
+     const along=touring?scale:dist(u,v)/len
+     g.setLineDash([3*along,4.5*along])
+     g.lineDashOffset=touring?0:offset*along
      stroke([u,v],oneway?'#ece9dbaa':'#f6eac6b0',Math.max(.6,.25*scale))
-     g.setLineDash([])
+     g.setLineDash([]);g.lineDashOffset=0
    }
  }
 }
@@ -636,7 +649,7 @@ function switchView(three){
 function draw(){
  clock=calm.matches?0:performance.now()/1000
  scheduleScene()
- X=W*.48;Y=H*.465;F=H*.82;k=Math.min(W/480,H/790)*cam.zoom;tilt=cam.three?.878:0;
+ X=W*.48;Y=H*.465;F=H*.82;k=mapScale(cam.zoom);tilt=cam.three?.878:0;
  let angle=cam.angle
  if(transition){
   const t=ease((performance.now()-transition.start)/470)
@@ -647,7 +660,7 @@ function draw(){
  cosT=Math.cos(tilt);sinT=Math.sin(tilt);s=Math.sin(angle);c=Math.cos(angle)
  if(environment){
   try{
-   if(environment.draw({W,H,F,k,X,Y,cam,tilt,angle,clock,moving:playing,events:touring||filter==='Events'||filter==='Explore'}))repaint()
+   if(environment.draw({W,H,F,k,X,Y,cam,tilt,angle,clock,perspective:touring,moving:playing,events:touring||filter==='Events'||filter==='Explore'}))repaint()
    canvas.style.opacity=touring||filter==='Traffic'?'1':'0'
    g.clearRect(0,0,W,H)
    drawRoute()
@@ -687,7 +700,7 @@ function draw(){
   if(o.activity&&!touring&&filter!=='Events'&&filter!=='Explore')continue
   if(!inView(o.xy[0],o.xy[1],o.tree!=null?o.h:85))continue
   const a=project(o.xy),r=o.h*a[2]
-  if(a[0]<-260||a[0]>W+260||a[1]<-65||a[1]>H+r+55||a[3]<-F/k)continue
+  if(a[0]<-260||a[0]>W+260||a[1]<-65||a[1]>H+r+55||(touring&&a[3]<-F/k))continue
   if(o.tree!=null&&(r<4||a[1]<-5||a[1]>H-110+r))continue
   o.pos=a;visible.push(o)
   if(o.p&&cam.three){

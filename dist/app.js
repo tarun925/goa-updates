@@ -296,29 +296,61 @@ document.addEventListener('click',e=>{
  }
 })
 const fingers=new Map()
-function gap(){return dist(...fingers.values())}
+let pinchRatio=0
+// Invert the same tilted, parallel projection as map.js. Use the live
+// zoom for each pointer event, even when two fingers move in one frame.
+function moveMap(from,to,zoom){
+ const before=mapScale(cam.zoom),after=mapScale(zoom)
+ const dx=from[0]/before-to[0]/after,dy=(from[1]/before-to[1]/after)/cosT
+ cam.x=clamp(cam.x+dx*c-dy*s,-380,1620)
+ cam.y=clamp(cam.y+dx*s+dy*c,-1480,580)
+ cam.zoom=zoom
+ browsing=true;focusId=-1
+ clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!touring)home()},140)
+ repaint()
+}
+function localPoint(e){
+ const rect=canvas.getBoundingClientRect()
+ return [e.clientX-rect.left-X,e.clientY-rect.top-Y]
+}
+function midpoint(a,b){return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
 canvas.onpointerdown=e=>{
- canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY])
+ if(fingers.size>=2)return
+ canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,localPoint(e))
+ // Anchor scale to the initial finger span. At either zoom limit, moving
+ // both fingers together must not leave a residual zoom after clamping.
+ if(fingers.size===2)pinchRatio=cam.zoom/Math.max(1,dist(...fingers.values()))
  if(touring){pause();spoken=''}
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>fingers.delete(e.pointerId)
 canvas.onpointermove=e=>{
  const prev=fingers.get(e.pointerId);if(!prev)return
- const delta=fingers.size===2?gap():0
- fingers.set(e.pointerId,[e.clientX,e.clientY])
- const dx=e.clientX-prev[0],dy=e.clientY-prev[1]
- if(touring){rideTo(metres-dy*2.8);return}
- if(delta)cam.zoom=clamp(cam.zoom*gap()/delta,.55,7.5)
- else {
- cam.x=clamp(cam.x+(-dx*c+dy*s/cosT)/k,-380,1620)
- cam.y=clamp(cam.y+(-dx*s-dy*c/cosT)/k,-1480,580)
- browsing=true;focusId=-1;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!touring)home()},140)
- }
- repaint()
+ const next=localPoint(e)
+ fingers.set(e.pointerId,next)
+ if(touring){rideTo(metres-(next[1]-prev[1])*2.8);return}
+ if(fingers.size===1){moveMap(prev,next,cam.zoom);return}
+ const [a,b]=fingers.values(),other=a===next?b:a
+ const zoom=clamp(pinchRatio*dist(next,other),.55,7.5)
+ moveMap(midpoint(prev,other),midpoint(next,other),zoom)
 }
 $('#map').addEventListener('wheel',e=>{
  e.preventDefault()
- if(!touring){if(e.deltaY<=0)return;enterRide(false)}
+ if(!touring){
+  // Keep the home screen's scroll-to-ride shortcut. Scrolling an explored
+  // or zoomed map should never start a ride and reset the camera.
+  if(e.ctrlKey||e.metaKey){
+   const anchor=localPoint(e)
+   moveMap(anchor,anchor,clamp(cam.zoom*Math.exp(-e.deltaY*.01),.55,7.5))
+   return
+  }
+  if(browsing||cam.zoom!==1||e.deltaX){
+   const unit=e.deltaMode===1?16:e.deltaMode===2?H:1
+   moveMap([0,0],[-e.deltaX*unit,-e.deltaY*unit],cam.zoom)
+   return
+  }
+  if(e.deltaY<=0)return
+  enterRide(false)
+ }
  pause();spoken='';rideTo(metres+clamp(e.deltaY,-100,100))
 },{passive:false})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
