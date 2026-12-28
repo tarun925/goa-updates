@@ -663,6 +663,7 @@ function switchView(three){
  cam.three=three;cam.angle=three?.23:0;repaint()
 }
 function draw(){
+ if(document.querySelector('#app').classList.contains('regional-active'))return
  clock=calm.matches?0:(performance.now()-hiddenTime)/1000
  scheduleScene()
  X=W*.48;Y=H*.465;F=H*.82;k=mapScale(cam.zoom);tilt=cam.three?.878:0;

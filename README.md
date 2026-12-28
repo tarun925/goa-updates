@@ -73,3 +73,24 @@ The original vehicle and rooftop designs in scripts/models.mjs use [Sculta](http
 ### Stage 02 terrain
 
 See [the coastal comparisons and validation notes](docs/stage02/README.md). The WebGL view uses a local terrain mesh. Elevations, sand, erosion, embankments and drainage profiles are illustrative. Use the bundled files as supplied. After changing map sources, regenerate roads first with `python scripts/road-surface.py`, then terrain with `python scripts/terrain.py`. Map derivatives retain the database attribution and licence above. Run `node scripts/check-terrain.mjs` to check surfaces and road contact.
+
+### Regional SolarPlot map
+Open **Explore North Goa in 3D** from the map controls or Map layers. This is a
+separate, lazy-loaded view of the supplied circular export (15 km diameter,
+7.5 km radius, about 177 km²; centered at 15.51555 N, 73.81439 E). The detailed
+Panaji ride and simulated alerts remain unchanged. Coordinates use a local
+metre approximation; the source has no explicit georeferencing sidecar.
+The overview loads a height grid and a raster drawn from source geometry;
+at closer zoom the viewer streams 1.5 km indexed 3D mesh tiles. Ground,
+water, green areas, sand, roads, buildings and roofs are included. Individual
+tree meshes, north arrow and solar path are omitted for mobile performance.
+Building heights and roofs may be estimated by the exporter. The GPS marker
+is an opt-in browser watch stored only in memory, stops on exit, and reports
+outside coverage. This is not a surveyed or live-traffic navigation map.
+
+Source: SolarPlot export provided by the project owner. Map data ©
+OpenStreetMap contributors (ODbL), additional building outlines from
+Overture Maps Foundation, terrain from AWS Terrain Tiles. See the in-app
+attribution. To regenerate from the source ZIP, run
+`python scripts/solarplot.py path/to/export.zip` with numpy, scipy and Pillow
+installed. The raw ZIP and OBJ are not deployed.

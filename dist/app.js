@@ -265,10 +265,15 @@ document.addEventListener('click',e=>{
  case 'info':return dialog('About this pilot','<p class="small">Miramar · Campal · Santa Inez</p><p><b>Mapped</b> · Streets, shoreline and trees use OpenStreetMap. Building outlines combine OpenStreetMap and Microsoft satellite detections. Distances on cards are straight-line estimates.</p><p><b>Illustrated</b> · Heights use mapped floor counts, Google Open Buildings 2023 estimates or approximate defaults. Trees, roof details, landmarks and photos are illustrative.</p><p><b>Simulated</b> · The ride, road alerts and two Campal events are fictional examples. No live road or government feed is connected. Do not use for navigation.</p><p>Optional GPS stays on this device. Starting a ride stops GPS.</p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><p class="small"><a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft building footprints</a> (<a href="microsoft-LICENSE.txt" target="_blank" rel="noopener">CDLA</a>) · <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Google Open Buildings Temporal</a> · Modified Copernicus Sentinel data (2023)</p>')
  case 'locations':case 'locate':return dialog('Your location',options('gps','Use my location','LocateFixed','GPS within the pilot area')+localities.map(([name],i)=>options('local-'+i,name,'MapPin','Panaji')).join(''))
  case 'search':dialog('Search the map','<input id="query" type="search" placeholder="Places, alerts or services" aria-label="Search places"><div id="results"></div>');search();$('#query').oninput=e=>search(e.target.value);$('#query').focus();return
- case 'layers':return dialog('Map layers','<div class="buttons">'+['3D','2D'].map((n,i)=>'<button data-action="view-'+n+'" class="pill '+(cam.three===!i?'active':'')+'">'+n+' view</button>').join('')+'</div>'+Object.entries(categories).map(([name,icon])=>options('filter-'+name,name,icon,filter===name?'Selected':'')).join(''))
+ case 'layers':return dialog('Map layers',options('regional','Explore North Goa in 3D','Layers','15 km diameter · mapped area')+'<div class="buttons">'+['3D','2D'].map((n,i)=>'<button data-action="view-'+n+'" class="pill '+(cam.three===!i?'active':'')+'">'+n+' view</button>').join('')+'</div>'+Object.entries(categories).map(([name,icon])=>options('filter-'+name,name,icon,filter===name?'Selected':'')).join(''))
  }
  modal.close()
  switch(key){
+ case 'regional':
+ if(document.querySelector('.regional'))break
+ pause();stopGPS();home();document.querySelector('#app').classList.add('regional-active')
+ import('./solarplot/view.js').then(m=>m.openRegional(document.querySelector('#app'),()=>{document.querySelector('#app').classList.remove('regional-active');repaint()})).catch(e=>{document.querySelector('#app').classList.remove('regional-active');console.error(e);repaint()})
+ break
  case 'fold':collapsed=!collapsed;home();break
  case 'start':beginTrip();break
  case 'local':choose(+arg);break

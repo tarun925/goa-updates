@@ -142,3 +142,18 @@ button>*{pointer-events:none}
 #modal .buttons .primary{padding:0 9px;font-size:14px;min-width:125px}
 #modal .buttons .primary:first-child:not(:only-child){background:#dcefe3;color:#135338}
 @media(max-width:365px){.fold{font-size:17px}.fold svg{width:22px;height:22px}#sheet{padding-inline:12px}}
+
+.regional{position:absolute;inset:0;z-index:12;background:#b8d5ca;color:#123e38;overflow:hidden;font-family:inherit;isolation:isolate}
+.regional-map{position:absolute;inset:0;touch-action:none;overflow:hidden}
+.regional-map canvas{display:block;touch-action:none}
+.regional-top{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;background:#fffdf5eb;border-radius:17px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 16px #153e3d3d;padding:10px 13px;pointer-events:none}
+.regional-back{pointer-events:auto;width:37px;height:37px;border-radius:12px;background:#e8f1e8;font-size:30px;line-height:1}
+.regional-top strong,.regional-top small{display:block}.regional-top small{font-size:12px;color:#517068;margin-top:3px}
+.regional-status{position:absolute;top:calc(77px + env(safe-area-inset-top));left:15px;background:#fffffff0;padding:7px 10px;border-radius:8px;font-size:11px;max-width:90%;pointer-events:none}
+.regional-tools{position:absolute;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));display:grid;gap:7px}
+.regional-tools button{background:#fffdf6;border:1px solid #d4e1d6;border-radius:12px;box-shadow:0 2px 8px #153e3d2d;min-width:46px;min-height:40px;padding:0 10px;font-size:13px;font-weight:650}
+.regional-tools button[data-r="in"],.regional-tools button[data-r="out"],.regional-tools button[data-r="reset"]{font-size:22px}
+.regional-bottom{position:absolute;inset:auto 12px calc(12px + env(safe-area-inset-bottom));background:#fffdf6ee;border-radius:12px;padding:10px 12px;font-size:12px;display:grid;gap:5px;pointer-events:none}
+.regional-bottom small{font-size:10px;color:#50685e}.regional-bottom a{color:inherit;pointer-events:auto}
+.regional-label{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;white-space:nowrap;color:#203e36;text-shadow:0 1px 2px #fff,1px 0 2px #fff,-1px 0 2px #fff;pointer-events:none}
+.regional-dot{position:absolute;transform:translate(-50%,-50%);width:17px;height:17px;background:#2478ee;border:3px solid white;border-radius:50%;box-shadow:0 0 0 8px #217bea44;pointer-events:none}
